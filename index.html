@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c322f" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      (function () {
+        var pref = "dark";
+        try {
+          var saved = localStorage.getItem("bp-note:theme");
+          if (saved === "light" || saved === "auto" || saved === "dark" || saved === "contrast") pref = saved;
+        } catch (e) {}
+        var theme = "dark";
+        if (pref === "light") theme = "light";
+        else if (pref === "contrast") theme = "contrast";
+        else if (pref === "auto" && window.matchMedia("(prefers-color-scheme: light)").matches) theme = "light";
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+      })();
+    </script>
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <title>BP Note — Blood Pressure Tracker</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
