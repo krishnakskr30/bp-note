@@ -1,32 +1,37 @@
-export default function ProfileAvatar({ profile, size = 40, className = "" }) {
+import { Image, Text, View } from "react-native";
+import { useTheme } from "../theme";
+
+export default function ProfileAvatar({ profile, size = 40, style }) {
+  const { colors } = useTheme();
   const letter = (profile?.name || "?").trim().charAt(0).toUpperCase() || "?";
-  const style = { width: size, height: size };
 
   if (profile?.photo) {
     return (
-      <img
-        className={`profile-avatar ${className}`.trim()}
-        src={profile.photo}
-        alt=""
-        width={size}
-        height={size}
-        style={style}
-        draggable="false"
+      <Image
+        source={{ uri: profile.photo }}
+        style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.panel2 }, style]}
+        accessibilityIgnoresInvertColors
       />
     );
   }
-
   return (
-    <span
-      className={`profile-avatar profile-avatar-fallback ${className}`.trim()}
-      style={{
-        ...style,
-        background: profile?.color || "var(--accent)",
-        fontSize: Math.round(size * 0.42),
-      }}
-      aria-hidden="true"
+    <View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: profile?.color || colors.accent,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        style,
+      ]}
+      accessibilityElementsHidden
     >
-      {letter}
-    </span>
+      <Text style={{ color: "#fff", fontWeight: "700", fontSize: Math.round(size * 0.42), lineHeight: Math.round(size * 0.5) }}>
+        {letter}
+      </Text>
+    </View>
   );
 }

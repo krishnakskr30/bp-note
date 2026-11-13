@@ -1,12 +1,13 @@
-export default function BrandMark({ size = 36, className = "" }) {
+import { Image } from "react-native";
+
+const brand = require("../../assets/brand.png");
+
+export default function BrandMark({ size = 36, style }) {
   return (
-    <img
-      src="/icon.png"
-      alt=""
-      width={size}
-      height={size}
-      className={`brand-mark ${className}`.trim()}
-      draggable="false"
+    <Image
+      source={brand}
+      style={[{ width: size, height: size, borderRadius: Math.round(size * 0.22) }, style]}
+      accessibilityIgnoresInvertColors
     />
   );
 }

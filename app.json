@@ -1,0 +1,78 @@
+{
+  "expo": {
+    "name": "BP Note",
+    "slug": "bp-note",
+    "version": "0.2.0",
+    "scheme": "bpnote",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0f1220",
+    "ios": {
+      "bundleIdentifier": "com.bpnote.tracker",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.bpnote.tracker",
+      "adaptiveIcon": {
+        "backgroundColor": "#0c322f",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png",
+      "name": "BP Note — Blood Pressure Tracker",
+      "shortName": "BP Note",
+      "themeColor": "#0c322f",
+      "backgroundColor": "#0c322f"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0f1220"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#4F6BFF"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "BP Note uses your photo library only to pick a profile picture. It never leaves the device."
+        }
+      ],
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

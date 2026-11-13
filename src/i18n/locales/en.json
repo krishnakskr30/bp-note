@@ -31,7 +31,8 @@
     "disconnect": "Disconnect",
     "reload": "Reload",
     "later": "Later",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "savedTo": "Saved to {{path}}"
   },
   "profile": {
     "heading": "Profiles",
@@ -141,11 +142,11 @@
     "searchPlaceholder": "Search notes, tags, category, values…",
     "anyTag": "Any tag",
     "range": {
-      "all": "All time",
       "7": "Last 7 days",
       "30": "Last 30 days",
       "90": "Last 90 days",
-      "365": "Last year"
+      "365": "Last year",
+      "all": "All time"
     },
     "cols": {
       "when": "When",
@@ -173,7 +174,8 @@
     "unsupported": "Notifications are not supported in this browser.",
     "denied": "Notifications are blocked. Enable them in your browser settings to receive reminders.",
     "prompt": "Enable browser notifications to get reminded at the scheduled times.",
-    "footer": "Reminders fire while this app is open. Install as a PWA (Add to Home Screen) for the best experience on mobile."
+    "footer": "Reminders fire while this app is open. Install as a PWA (Add to Home Screen) for the best experience on mobile.",
+    "footerNative": "Reminders are delivered by your phone even when the app is closed."
   },
   "backup": {
     "heading": "Backup",

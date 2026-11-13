@@ -1,8 +1,12 @@
 import { useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { nowLocalISO } from "../lib/bp.js";
 import { categorizeBP } from "../lib/categories.js";
-import TagInput from "./TagInput.jsx";
+import { categorizeSpo2 } from "../lib/metrics.js";
+import { alert } from "../lib/dialogs";
+import { useTheme } from "../theme";
+import { Button, Card, CategoryBadge, Chip, DateTimeField, Field, Input, Select, T, useResponsive } from "../ui";
+import TagInput from "./TagInput";
 
 const empty = (weightUnit = "kg") => ({
   useBp: true,
@@ -17,8 +21,14 @@ const empty = (weightUnit = "kg") => ({
   arm: "",
   notes: "",
   tags: [],
-  taken: nowLocalISO(),
+  taken: roundToMinute(new Date()),
 });
+
+function roundToMinute(d) {
+  const x = new Date(d);
+  x.setSeconds(0, 0);
+  return x;
+}
 
 const POSITIONS = [
   { value: "Left", key: "form.positions.left" },
@@ -28,32 +38,45 @@ const POSITIONS = [
   { value: "Lying", key: "form.positions.lying" },
 ];
 
-const BP_CAT_KEY = {
-  Low: "Low",
-  Normal: "Normal",
-  Elevated: "Elevated",
-  "Stage 1": "Stage1",
-  "Stage 2": "Stage2",
-  Crisis: "Crisis",
-};
-const SPO2_CAT_KEY = {
-  Normal: "Normal",
-  "Mild low": "MildLow",
-  "Severe low": "SevereLow",
-};
+const BP_CAT_KEY = { Low: "Low", Normal: "Normal", Elevated: "Elevated", "Stage 1": "Stage1", "Stage 2": "Stage2", Crisis: "Crisis" };
+const SPO2_CAT_KEY = { Normal: "Normal", "Mild low": "MildLow", "Severe low": "SevereLow" };
+
+/** Card header with a checkbox-style toggle. */
+function MetricToggle({ on, title, unit, onPress, expanded }) {
+  const { colors, borderWidth } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: !!on, expanded }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 12 }}
+    >
+      <View
+        style={{
+          width: 22, height: 22, borderRadius: 7,
+          borderWidth: Math.max(2, borderWidth),
+          borderColor: on ? colors.accent : colors.border,
+          backgroundColor: on ? colors.accent : colors.panel2,
+          alignItems: "center", justifyContent: "center",
+        }}
+      >
+        {on ? <Text style={{ color: colors.onAccent, fontSize: 14, lineHeight: 16, fontWeight: "700" }}>✓</Text> : null}
+      </View>
+      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 15, flex: 1 }}>{title}</Text>
+      {unit ? <Text style={{ color: colors.muted, fontSize: 12 }}>{unit}</Text> : null}
+    </Pressable>
+  );
+}
 
 export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSuggestions = [] }) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { twoColumns } = useResponsive();
   const [form, setForm] = useState(() => empty(defaultWeightUnit));
   const [showDetails, setShowDetails] = useState(false);
 
-  const set = (k) => (e) =>
-    setForm((f) => ({
-      ...f,
-      [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
-    }));
-  const toggle = (k) => () => setForm((f) => ({ ...f, [k]: !f[k] }));
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const toggle = (k) => () => setForm((f) => ({ ...f, [k]: !f[k] }));
 
   const bpCat = useMemo(() => {
     const s = parseInt(form.systolic, 10);
@@ -65,40 +88,35 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
   const spo2Cat = useMemo(() => {
     const v = parseInt(form.spo2, 10);
     if (!form.useSpo2 || !Number.isFinite(v)) return null;
-    if (v >= 95) return { label: "Normal", cls: "cat-normal" };
-    if (v >= 90) return { label: "Mild low", cls: "cat-elevated" };
-    return { label: "Severe low", cls: "cat-crisis" };
+    return categorizeSpo2(v);
   }, [form.useSpo2, form.spo2]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const metrics = {};
+  const reset = () => {
+    setForm(empty(form.weightUnit));
+    setShowDetails(false);
+  };
 
+  const handleSubmit = async () => {
+    const metrics = {};
     if (form.useBp) {
       const s = parseInt(form.systolic, 10);
       const d = parseInt(form.diastolic, 10);
-      if (Number.isFinite(s) && Number.isFinite(d)) {
-        metrics.bp = { systolic: s, diastolic: d };
-      }
+      if (Number.isFinite(s) && Number.isFinite(d)) metrics.bp = { systolic: s, diastolic: d };
       const p = form.pulse === "" ? null : parseInt(form.pulse, 10);
       if (Number.isFinite(p)) metrics.pulse = p;
     }
-
     if (form.useSpo2) {
       const v = parseInt(form.spo2, 10);
       if (Number.isFinite(v)) metrics.spo2 = v;
     }
-
     if (form.useWeight) {
-      const v = parseFloat(form.weight);
+      const v = parseFloat(String(form.weight).replace(",", "."));
       if (Number.isFinite(v)) metrics.weight = { value: v, unit: form.weightUnit };
     }
-
     if (Object.keys(metrics).length === 0) {
-      alert(t("form.atLeastOne"));
+      await alert(t("form.atLeastOne"));
       return;
     }
-
     onAdd({
       arm: form.arm,
       notes: form.notes.trim(),
@@ -106,234 +124,112 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
       taken: new Date(form.taken).toISOString(),
       metrics,
     });
-
-    setForm(empty(form.weightUnit));
-    setShowDetails(false);
+    reset();
   };
 
+  const bodyStyle = { paddingHorizontal: 12, paddingBottom: 12 };
+  const caption = (txt) => (
+    <T variant="hint" style={{ textTransform: "uppercase", letterSpacing: 0.6, fontWeight: "700", fontSize: 11, textAlign: "center" }}>{txt}</T>
+  );
+
   return (
-    <form className="log-form" onSubmit={handleSubmit}>
-      <section className="card log-when-card">
-        <label htmlFor="taken">{t("form.when")}</label>
-        <div className="log-when-row">
-          <input
-            id="taken"
-            type="datetime-local"
-            required
-            value={form.taken}
-            onChange={set("taken")}
-          />
-          <button
-            type="button"
-            className="secondary log-now-btn"
-            onClick={() => setField("taken", nowLocalISO())}
-          >
-            {t("form.now")}
-          </button>
-        </div>
-      </section>
+    <View style={{ gap: 12 }}>
+      <Card>
+        <Field label={t("form.when")}>
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "stretch" }}>
+            <DateTimeField mode="datetime" value={form.taken} onChange={(d) => setField("taken", d)} style={{ flex: 1 }} accessibilityLabel={t("form.when")} />
+            <Button variant="secondary" title={t("form.now")} onPress={() => setField("taken", roundToMinute(new Date()))} style={{ paddingHorizontal: 14 }} />
+          </View>
+        </Field>
+      </Card>
 
-      <section className={`card log-metric ${form.useBp ? "on" : "off"}`}>
-        <button type="button" className="log-metric-toggle" onClick={toggle("useBp")}>
-          <span className={`log-check ${form.useBp ? "checked" : ""}`} aria-hidden="true" />
-          <span className="log-metric-title">{t("metrics.bp")}</span>
-          <span className="metric-unit">mmHg</span>
-        </button>
+      <Card padded={false} style={{ opacity: form.useBp ? 1 : 0.78, padding: 4 }}>
+        <MetricToggle on={form.useBp} title={t("metrics.bp")} unit="mmHg" onPress={toggle("useBp")} />
         {form.useBp && (
-          <div className="log-metric-body">
-            <div className="bp-readout">
-              <div className="bp-num">
-                <input
-                  id="systolic"
-                  className="bp-input"
-                  type="number"
-                  inputMode="numeric"
-                  min="40"
-                  max="300"
-                  placeholder="120"
-                  aria-label={t("metrics.systolic")}
-                  value={form.systolic}
-                  onChange={set("systolic")}
-                  autoComplete="off"
-                />
-                <span className="bp-caption">{t("metrics.systolic")}</span>
-              </div>
-              <span className="bp-slash" aria-hidden="true">/</span>
-              <div className="bp-num">
-                <input
-                  id="diastolic"
-                  className="bp-input"
-                  type="number"
-                  inputMode="numeric"
-                  min="20"
-                  max="200"
-                  placeholder="80"
-                  aria-label={t("metrics.diastolic")}
-                  value={form.diastolic}
-                  onChange={set("diastolic")}
-                  autoComplete="off"
-                />
-                <span className="bp-caption">{t("metrics.diastolic")}</span>
-              </div>
-            </div>
+          <View style={bodyStyle}>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: 8, paddingBottom: 10 }}>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="120" value={form.systolic}
+                  onChangeText={(v) => setField("systolic", v)} accessibilityLabel={t("metrics.systolic")} maxLength={3} />
+                {caption(t("metrics.systolic"))}
+              </View>
+              <Text style={{ color: colors.muted, fontSize: 32, fontWeight: "600", lineHeight: 64 }}>/</Text>
+              <View style={{ flex: 1, gap: 6 }}>
+                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="80" value={form.diastolic}
+                  onChangeText={(v) => setField("diastolic", v)} accessibilityLabel={t("metrics.diastolic")} maxLength={3} />
+                {caption(t("metrics.diastolic"))}
+              </View>
+            </View>
             {bpCat && (
-              <div className="log-cat-row">
-                <span className={`cat ${bpCat.cls}`}>{t(`form.cats.${BP_CAT_KEY[bpCat.label] || "Normal"}`)}</span>
-              </div>
+              <View style={{ alignItems: "center", marginBottom: 12 }}>
+                <CategoryBadge cls={bpCat.cls} label={t(`form.cats.${BP_CAT_KEY[bpCat.label] || "Normal"}`)} style={{ paddingVertical: 4, paddingHorizontal: 10 }} />
+              </View>
             )}
-            <div className="log-pulse-row">
-              <label htmlFor="pulse">{t("metrics.pulseBpm")}</label>
-              <input
-                id="pulse"
-                type="number"
-                inputMode="numeric"
-                min="20"
-                max="250"
-                placeholder="72"
-                value={form.pulse}
-                onChange={set("pulse")}
-              />
-            </div>
-            <div className="log-context">
-              <div className="log-context-label">{t("form.context")}</div>
-              <div className="choice-chips" role="group" aria-label={t("form.armPosition")}>
-                {POSITIONS.map(({ value, key }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`choice-chip ${form.arm === value ? "active" : ""}`}
-                    aria-pressed={form.arm === value}
-                    onClick={() => setField("arm", form.arm === value ? "" : value)}
-                  >
-                    {t(key)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+            <Field label={t("metrics.pulseBpm")} style={{ marginBottom: 12 }}>
+              <Input keyboardType="number-pad" inputMode="numeric" placeholder="72" value={form.pulse} onChangeText={(v) => setField("pulse", v)} maxLength={3} />
+            </Field>
+            <T variant="hint" style={{ marginBottom: 8 }}>{t("form.context")}</T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t("form.armPosition")}>
+              {POSITIONS.map(({ value, key }) => (
+                <Chip key={value} label={t(key)} outline={form.arm !== value} active={form.arm === value}
+                  onPress={() => setField("arm", form.arm === value ? "" : value)} />
+              ))}
+            </View>
+          </View>
         )}
-      </section>
+      </Card>
 
-      <section className={`card log-metric ${form.useSpo2 ? "on" : "off"}`}>
-        <button type="button" className="log-metric-toggle" onClick={toggle("useSpo2")}>
-          <span className={`log-check ${form.useSpo2 ? "checked" : ""}`} aria-hidden="true" />
-          <span className="log-metric-title">{t("metrics.spo2")}</span>
-          <span className="metric-unit">%</span>
-        </button>
+      <Card padded={false} style={{ opacity: form.useSpo2 ? 1 : 0.78, padding: 4 }}>
+        <MetricToggle on={form.useSpo2} title={t("metrics.spo2")} unit="%" onPress={toggle("useSpo2")} />
         {form.useSpo2 && (
-          <div className="log-metric-body">
-            <div className="log-single-value">
-              <input
-                id="spo2"
-                className="bp-input"
-                type="number"
-                inputMode="numeric"
-                min="50"
-                max="100"
-                step="1"
-                placeholder="98"
-                aria-label={t("metrics.spo2Full")}
-                value={form.spo2}
-                onChange={set("spo2")}
-              />
-              <span className="bp-caption">{t("metrics.spo2Full")}</span>
-            </div>
+          <View style={bodyStyle}>
+            <View style={{ alignItems: "center", gap: 6, paddingBottom: 8 }}>
+              <Input big keyboardType="number-pad" inputMode="numeric" placeholder="98" value={form.spo2}
+                onChangeText={(v) => setField("spo2", v)} accessibilityLabel={t("metrics.spo2Full")} maxLength={3} style={{ width: 180 }} />
+              {caption(t("metrics.spo2Full"))}
+            </View>
             {spo2Cat && (
-              <div className="log-cat-row">
-                <span className={`cat ${spo2Cat.cls}`}>
-                  {t(`form.spo2Cats.${SPO2_CAT_KEY[spo2Cat.label] || "Normal"}`)}
-                </span>
-              </div>
+              <View style={{ alignItems: "center" }}>
+                <CategoryBadge cls={spo2Cat.cls} label={t(`form.spo2Cats.${SPO2_CAT_KEY[spo2Cat.label] || "Normal"}`)} style={{ paddingVertical: 4, paddingHorizontal: 10 }} />
+              </View>
             )}
-          </div>
+          </View>
         )}
-      </section>
+      </Card>
 
-      <section className={`card log-metric ${form.useWeight ? "on" : "off"}`}>
-        <button type="button" className="log-metric-toggle" onClick={toggle("useWeight")}>
-          <span className={`log-check ${form.useWeight ? "checked" : ""}`} aria-hidden="true" />
-          <span className="log-metric-title">{t("metrics.weight")}</span>
-          <span className="metric-unit">{form.weightUnit}</span>
-        </button>
+      <Card padded={false} style={{ opacity: form.useWeight ? 1 : 0.78, padding: 4 }}>
+        <MetricToggle on={form.useWeight} title={t("metrics.weight")} unit={form.weightUnit} onPress={toggle("useWeight")} />
         {form.useWeight && (
-          <div className="log-metric-body">
-            <div className="row">
-              <div>
-                <label htmlFor="weight">{t("metrics.weightValue")}</label>
-                <input
-                  id="weight"
-                  type="number"
-                  inputMode="decimal"
-                  min="1"
-                  max="700"
-                  step="0.1"
-                  placeholder="72.4"
-                  value={form.weight}
-                  onChange={set("weight")}
-                />
-              </div>
-              <div>
-                <label htmlFor="weightUnit">{t("metrics.unit")}</label>
-                <select id="weightUnit" value={form.weightUnit} onChange={set("weightUnit")}>
-                  <option value="kg">kg</option>
-                  <option value="lb">lb</option>
-                </select>
-              </div>
-            </div>
-          </div>
+          <View style={[bodyStyle, { flexDirection: twoColumns ? "row" : "column", gap: 10 }]}>
+            <Field label={t("metrics.weightValue")} style={{ flex: 1 }}>
+              <Input keyboardType="decimal-pad" inputMode="decimal" placeholder="72.4" value={form.weight} onChangeText={(v) => setField("weight", v)} />
+            </Field>
+            <Field label={t("metrics.unit")} style={{ flex: 1 }}>
+              <Select value={form.weightUnit} onChange={(v) => setField("weightUnit", v)}
+                options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} accessibilityLabel={t("metrics.unit")} />
+            </Field>
+          </View>
         )}
-      </section>
+      </Card>
 
-      <section className="card log-metric">
-        <button
-          type="button"
-          className="log-metric-toggle"
-          onClick={() => setShowDetails((v) => !v)}
-          aria-expanded={showDetails}
-        >
-          <span className={`log-check ${showDetails || form.notes || form.tags.length ? "checked" : ""}`} aria-hidden="true" />
-          <span className="log-metric-title">{t("form.moreDetails")}</span>
-        </button>
+      <Card padded={false} style={{ padding: 4 }}>
+        <MetricToggle on={showDetails || form.notes || form.tags.length} title={t("form.moreDetails")} onPress={() => setShowDetails((v) => !v)} expanded={showDetails} />
         {showDetails && (
-          <div className="log-metric-body">
-            <div className="row single">
-              <div>
-                <label>{t("form.tags")}</label>
-                <TagInput
-                  value={form.tags}
-                  suggestions={tagSuggestions}
-                  onChange={(tags) => setForm((f) => ({ ...f, tags }))}
-                />
-              </div>
-            </div>
-            <div className="row single">
-              <div>
-                <label htmlFor="notes">{t("form.notes")}</label>
-                <textarea
-                  id="notes"
-                  placeholder={t("form.notesPlaceholder")}
-                  value={form.notes}
-                  onChange={set("notes")}
-                />
-              </div>
-            </div>
-          </div>
+          <View style={[bodyStyle, { gap: 10 }]}>
+            <Field label={t("form.tags")}>
+              <TagInput value={form.tags} suggestions={tagSuggestions} onChange={(tags) => setField("tags", tags)} />
+            </Field>
+            <Field label={t("form.notes")}>
+              <Input multiline placeholder={t("form.notesPlaceholder")} value={form.notes} onChangeText={(v) => setField("notes", v)} />
+            </Field>
+          </View>
         )}
-      </section>
+      </Card>
 
-      <div className="log-actions">
-        <button type="submit" className="log-save">{t("actions.save")}</button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            setForm(empty(form.weightUnit));
-            setShowDetails(false);
-          }}
-        >
-          {t("actions.clear")}
-        </button>
-      </div>
-    </form>
+      <View style={{ gap: 8, paddingBottom: 8 }}>
+        <Button big title={t("actions.save")} onPress={handleSubmit} style={{ alignSelf: "stretch" }} />
+        <Button variant="secondary" title={t("actions.clear")} onPress={reset} style={{ alignSelf: "stretch" }} />
+      </View>
+    </View>
   );
 }

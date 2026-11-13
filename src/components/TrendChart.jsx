@@ -1,180 +1,147 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { resolveTheme, subscribeTheme } from "../lib/theme.js";
+import { forwardRef, useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
+import Svg, { Circle, G, Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { useTranslation } from "react-i18next";
-import { Line } from "react-chartjs-2";
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  TimeScale,
-  Tooltip,
-  Legend,
-  Filler,
-} from "chart.js";
-import "chartjs-adapter-date-fns";
-import { convertWeight } from "../lib/metrics.js";
+import { buildChartSeries, xTicks, yTicks } from "../lib/chartData.js";
+import { useTheme } from "../theme";
+import { Chip, T, useResponsive } from "../ui";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  TimeScale,
-  Tooltip,
-  Legend,
-  Filler
-);
+const PAD = { l: 40, r: 12, t: 12, b: 28 };
 
-function cssVar(name, fallback) {
-  if (typeof window === "undefined") return fallback;
-  const v = getComputedStyle(document.body).getPropertyValue(name).trim();
-  return v || fallback;
-}
-
+/**
+ * Time-series trend chart (SVG, identical on web/iOS/Android).
+ * The forwarded ref points at the chart container so it can be rasterised
+ * for Word export (see lib/chartImage).
+ */
 const TrendChart = forwardRef(function TrendChart(
   { readings, days, metric = "bp", onChangeMetric, weightUnit = "kg" },
   ref
 ) {
   const { t } = useTranslation();
-  const [theme, setTheme] = useState(() => resolveTheme());
-  useEffect(() => subscribeTheme(() => setTheme(resolveTheme())), []);
+  const { colors } = useTheme();
+  const { narrow } = useResponsive();
+  const [width, setWidth] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const height = narrow ? 220 : 320;
+
   const METRIC_OPTIONS = [
     { id: "bp",     label: t("metrics.bp") },
     { id: "pulse",  label: t("metrics.pulse") },
     { id: "spo2",   label: t("metrics.spo2") },
     { id: "weight", label: t("metrics.weight") },
   ];
-  const chartRef = useRef(null);
 
-  useImperativeHandle(ref, () => ({
-    toImage() {
-      const c = chartRef.current;
-      if (!c) return null;
-      try { return c.toBase64Image("image/png", 1); } catch { return null; }
-    },
-    getSelectedMetric() { return metric; },
-  }));
+  const chart = useMemo(
+    () => buildChartSeries({ readings, days, metric, weightUnit, t, colors }),
+    [readings, days, metric, weightUnit, t, colors]
+  );
 
-  const { data, options, hasData } = useMemo(() => {
-    const cutoff = days ? Date.now() - days * 86400000 : null;
-    const inRange = [...readings]
-      .filter((r) => !cutoff || new Date(r.taken).getTime() >= cutoff)
-      .sort((a, b) => new Date(a.taken) - new Date(b.taken));
+  const geom = useMemo(() => {
+    if (!width) return null;
+    const plotW = width - PAD.l - PAD.r;
+    const plotH = height - PAD.t - PAD.b;
+    const { ticks, min, max } = yTicks(chart.yMin, chart.yMax, 5);
+    const sx = (x) => PAD.l + ((x - chart.xMin) / (chart.xMax - chart.xMin || 1)) * plotW;
+    const sy = (y) => PAD.t + plotH - ((y - min) / (max - min || 1)) * plotH;
+    return { plotW, plotH, ticks, min, max, sx, sy, xt: xTicks(chart.xMin, chart.xMax, narrow ? 3 : 5) };
+  }, [width, height, chart, narrow]);
 
-    const text = cssVar("--text", "#e8ecff");
-    const grid = cssVar("--border", "#262a48");
-    const accent = cssVar("--accent", "#7c8cff");
-    const accent2 = cssVar("--accent-2", "#6ee7b7");
-    const warn = cssVar("--warn", "#ffb86b");
-
-    let datasets = [];
-    let suggestedMin = 0;
-    let suggestedMax = 100;
-
-    if (metric === "bp") {
-      const sys = inRange.filter((r) => r.metrics?.bp).map((r) => ({ x: new Date(r.taken), y: r.metrics.bp.systolic }));
-      const dia = inRange.filter((r) => r.metrics?.bp).map((r) => ({ x: new Date(r.taken), y: r.metrics.bp.diastolic }));
-      datasets = [
-        { label: t("metrics.systolic"),  data: sys, borderColor: accent,  backgroundColor: accent,  tension: 0.25, pointRadius: 3 },
-        { label: t("metrics.diastolic"), data: dia, borderColor: accent2, backgroundColor: accent2, tension: 0.25, pointRadius: 3 },
-      ];
-      suggestedMin = 40; suggestedMax = 180;
-    } else if (metric === "pulse") {
-      const pts = inRange.filter((r) => r.metrics?.pulse != null).map((r) => ({ x: new Date(r.taken), y: r.metrics.pulse }));
-      datasets = [
-        { label: t("metrics.pulseBpm"), data: pts, borderColor: warn, backgroundColor: warn, tension: 0.25, pointRadius: 3 },
-      ];
-      suggestedMin = 40; suggestedMax = 140;
-    } else if (metric === "spo2") {
-      const pts = inRange.filter((r) => r.metrics?.spo2 != null).map((r) => ({ x: new Date(r.taken), y: r.metrics.spo2 }));
-      datasets = [
-        { label: `${t("metrics.spo2")} (%)`, data: pts, borderColor: accent2, backgroundColor: accent2, tension: 0.25, pointRadius: 3 },
-      ];
-      suggestedMin = 85; suggestedMax = 100;
-    } else if (metric === "weight") {
-      const pts = inRange
-        .filter((r) => r.metrics?.weight)
-        .map((r) => ({
-          x: new Date(r.taken),
-          y: convertWeight(r.metrics.weight.value, r.metrics.weight.unit, weightUnit),
-        }));
-      datasets = [
-        { label: `${t("metrics.weight")} (${weightUnit})`, data: pts, borderColor: accent, backgroundColor: accent, tension: 0.25, pointRadius: 3 },
-      ];
-      // auto scale
-      if (pts.length) {
-        const vals = pts.map((p) => p.y);
-        const lo = Math.min(...vals), hi = Math.max(...vals);
-        const pad = Math.max(1, (hi - lo) * 0.15);
-        suggestedMin = lo - pad;
-        suggestedMax = hi + pad;
-      } else {
-        suggestedMin = 40; suggestedMax = 100;
+  const handlePress = (e) => {
+    if (!geom || !chart.hasData) return;
+    const x = e.nativeEvent.locationX;
+    let best = null;
+    for (const s of chart.series) {
+      for (const p of s.points) {
+        const d = Math.abs(geom.sx(p.x) - x);
+        if (!best || d < best.d) best = { d, p };
       }
     }
-
-    const hasData = datasets.some((ds) => ds.data.length > 0);
-
-    return {
-      hasData,
-      data: { datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { labels: { color: text } },
-          tooltip: {
-            callbacks: {
-              title: (items) => (items.length ? new Date(items[0].parsed.x).toLocaleString() : ""),
-            },
-          },
-        },
-        scales: {
-          x: {
-            type: "time",
-            time: { tooltipFormat: "PPpp" },
-            ticks: { color: text },
-            grid: { color: grid },
-          },
-          y: {
-            beginAtZero: false,
-            suggestedMin,
-            suggestedMax,
-            ticks: { color: text },
-            grid: { color: grid },
-          },
-        },
-      },
-    };
-  }, [readings, days, metric, weightUnit, t, theme]);
+    if (!best || best.d > 24) { setPicked(null); return; }
+    const values = chart.series
+      .map((s) => ({ label: s.label, v: s.points.find((q) => q.x === best.p.x)?.y, color: s.color }))
+      .filter((v) => v.v != null);
+    setPicked({ x: best.p.x, values });
+  };
 
   return (
-    <div className="trend">
-      <div className="metric-tabs">
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {METRIC_OPTIONS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            className={`metric-tab ${metric === m.id ? "active" : ""}`}
-            onClick={() => onChangeMetric?.(m.id)}
-          >
-            {m.label}
-          </button>
+          <Chip key={m.id} label={m.label} outline active={metric === m.id} onPress={() => { setPicked(null); onChangeMetric?.(m.id); }} />
         ))}
-      </div>
-      <div className="chart-wrap">
-        {hasData ? (
-          <Line ref={chartRef} data={data} options={options} />
-        ) : (
-          <div className="empty" style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {t("trend.empty")}
-          </div>
-        )}
-      </div>
-    </div>
+      </View>
+
+      <View
+        ref={ref}
+        collapsable={false}
+        onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
+        style={{ height, backgroundColor: colors.panel, borderRadius: 10 }}
+      >
+        {!chart.hasData ? (
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 12 }}>
+            <T variant="muted" style={{ textAlign: "center", fontSize: 14 }}>{t("trend.empty")}</T>
+          </View>
+        ) : geom ? (
+          <Pressable onPress={handlePress} style={{ flex: 1 }} accessibilityLabel={t("trend.headingAll")}>
+            <Svg width={width} height={height}>
+              {geom.ticks.map((tv) => (
+                <G key={`y${tv}`}>
+                  <Line x1={PAD.l} x2={width - PAD.r} y1={geom.sy(tv)} y2={geom.sy(tv)} stroke={colors.border} strokeWidth={1} />
+                  <SvgText x={PAD.l - 6} y={geom.sy(tv) + 3} fontSize={10} fill={colors.muted} textAnchor="end">{String(tv)}</SvgText>
+                </G>
+              ))}
+              {geom.xt.map((tk, i) => {
+                const anchor = i === 0 ? "start" : i === geom.xt.length - 1 ? "end" : "middle";
+                return (
+                  <SvgText key={`x${i}`} x={geom.sx(tk.x)} y={height - 8} fontSize={10} fill={colors.muted} textAnchor={anchor}>
+                    {tk.label}
+                  </SvgText>
+                );
+              })}
+              {chart.series.map((s) => (
+                <G key={s.id}>
+                  {s.points.length > 1 && (
+                    <Polyline
+                      points={s.points.map((p) => `${geom.sx(p.x)},${geom.sy(p.y)}`).join(" ")}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  )}
+                  {s.points.map((p, i) => (
+                    <Circle key={i} cx={geom.sx(p.x)} cy={geom.sy(p.y)} r={picked?.x === p.x ? 5 : 3} fill={s.color} />
+                  ))}
+                </G>
+              ))}
+              {picked && (
+                <Line x1={geom.sx(picked.x)} x2={geom.sx(picked.x)} y1={PAD.t} y2={PAD.t + geom.plotH} stroke={colors.muted} strokeWidth={1} strokeDasharray="3 3" />
+              )}
+              <G>
+                {chart.series.map((s, i) => (
+                  <G key={`lg${s.id}`}>
+                    <Rect x={PAD.l + i * 110} y={0} width={12} height={4} rx={2} fill={s.color} />
+                    <SvgText x={PAD.l + i * 110 + 16} y={5} fontSize={10} fill={colors.muted}>{s.label}</SvgText>
+                  </G>
+                ))}
+              </G>
+            </Svg>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {picked ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <T variant="hint">{new Date(picked.x).toLocaleString()}</T>
+          {picked.values.map((v) => (
+            <T key={v.label} variant="small" style={{ fontWeight: "700" }} color={v.color}>
+              {v.label}: {Math.round(v.v * 10) / 10}
+            </T>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 });
 

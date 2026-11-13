@@ -1,68 +1,42 @@
-// IndexedDB layer for BP Note. Wraps `idb` for a small, promise-based API.
+// Persistence layer for BP Note, built on the JSON key-value store in ./kv.
 //
-// Object stores (when a passcode is turned on in Settings, sensitive fields
-// live in `enc` via AES-GCM; otherwise records stay plaintext):
-//   profiles     — { id, color, enc?: { name, photo, gender, birthDate } }
-//   readings     — { id, profileId, taken, enc?: { arm, notes, tags, metrics } }
-//   reminders    — { id, profileId, enabled, enc?: { time, label } }
-//   preferences  — { profileId, enc?: { weightUnit } }
-//   meta         — { key, value }  (activeProfileId, vault salt/verifier, backup)
+// Keys (when a passcode is on, sensitive fields live in `enc` via AES-GCM;
+// otherwise records stay plaintext):
+//   profiles            — [{ id, color, enc?: { name, photo, gender, birthDate } }]
+//   readings:<pid>      — [{ id, profileId, taken, enc?: { arm, notes, tags, metrics } }]
+//   reminders:<pid>     — [{ id, profileId, enabled, enc?: { time, label } }]
+//   prefs:<pid>         — { profileId, enc?: { weightUnit } }
+//   meta:<key>          — activeProfileId, vault salt/verifier, backup config, flags
 //
-// Indexes stay on plaintext ids / taken so queries still work.
+// The record shapes are identical to the old IndexedDB layout, so data
+// migrated from the previous web app (see legacyMigration.js) is used as-is.
 
-import { openDB } from "idb";
+import * as kv from "./kv";
 import { uid } from "./bp.js";
 import { decryptJson, encryptJson } from "./crypto.js";
 import { getSessionKey, peekSessionKey } from "./session.js";
+import { readLegacyData } from "./legacyMigration";
 
-const DB_NAME = "bp-note";
-const DB_VERSION = 1;
+const K = {
+  profiles: "profiles",
+  readings: (pid) => `readings:${pid}`,
+  reminders: (pid) => `reminders:${pid}`,
+  prefs: (pid) => `prefs:${pid}`,
+  meta: (key) => `meta:${key}`,
+};
 
 const META_KEY_ACTIVE = "activeProfileId";
 const META_KEY_MIGRATED = "migratedFromLocalStorage";
 const META_KEY_BACKUP = "backup";
 const META_KEY_VAULT = "vault";
 
-const PROFILE_COLORS = ["#4f6bff", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4"];
-
-let _dbPromise = null;
-
-export function getDB() {
-  if (!_dbPromise) {
-    _dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains("profiles")) {
-          db.createObjectStore("profiles", { keyPath: "id" });
-        }
-        if (!db.objectStoreNames.contains("readings")) {
-          const s = db.createObjectStore("readings", { keyPath: "id" });
-          s.createIndex("profileId", "profileId");
-          s.createIndex("profileId_taken", ["profileId", "taken"]);
-        }
-        if (!db.objectStoreNames.contains("reminders")) {
-          const s = db.createObjectStore("reminders", { keyPath: "id" });
-          s.createIndex("profileId", "profileId");
-        }
-        if (!db.objectStoreNames.contains("preferences")) {
-          db.createObjectStore("preferences", { keyPath: "profileId" });
-        }
-        if (!db.objectStoreNames.contains("meta")) {
-          db.createObjectStore("meta", { keyPath: "key" });
-        }
-      },
-    });
-  }
-  return _dbPromise;
-}
+export const PROFILE_COLORS = ["#4f6bff", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4"];
 
 async function metaGet(key) {
-  const db = await getDB();
-  const row = await db.get("meta", key);
-  return row?.value;
+  return kv.getJson(K.meta(key), undefined);
 }
 async function metaSet(key, value) {
-  const db = await getDB();
-  await db.put("meta", { key, value });
+  await kv.setJson(K.meta(key), value);
 }
 
 export async function getVaultMeta() {
@@ -72,8 +46,7 @@ export async function setVaultMeta(value) {
   await metaSet(META_KEY_VAULT, value);
 }
 export async function clearVaultMeta() {
-  const db = await getDB();
-  await db.delete("meta", META_KEY_VAULT);
+  await kv.remove(K.meta(META_KEY_VAULT));
 }
 
 function isSealed(row) {
@@ -91,6 +64,8 @@ async function seal(payload, key) {
 async function openEnc(enc, key = getSessionKey()) {
   return decryptJson(key, enc);
 }
+
+// ----- (un)wrapping helpers -----
 
 function plainProfile(plain) {
   return {
@@ -111,12 +86,7 @@ async function wrapProfile(plain, key) {
   return {
     id,
     color,
-    enc: await seal({
-      name: rest.name,
-      photo: rest.photo,
-      gender: rest.gender,
-      birthDate: rest.birthDate,
-    }, k),
+    enc: await seal({ name: rest.name, photo: rest.photo, gender: rest.gender, birthDate: rest.birthDate }, k),
   };
 }
 async function unwrapProfile(row, key) {
@@ -156,12 +126,7 @@ async function wrapReading(plain, key) {
     id,
     profileId,
     taken,
-    enc: await seal({
-      arm: rest.arm,
-      notes: rest.notes,
-      tags: rest.tags,
-      metrics: rest.metrics,
-    }, k),
+    enc: await seal({ arm: rest.arm, notes: rest.notes, tags: rest.tags, metrics: rest.metrics }, k),
   };
 }
 async function unwrapReading(row, key) {
@@ -189,12 +154,7 @@ async function wrapReminder(plain, key) {
   const next = plainReminder(plain);
   if (!k) return next;
   const { id, profileId, enabled, time, label } = next;
-  return {
-    id,
-    profileId,
-    enabled,
-    enc: await seal({ time, label }, k),
-  };
+  return { id, profileId, enabled, enc: await seal({ time, label }, k) };
 }
 async function unwrapReminder(row, key) {
   if (!row) return null;
@@ -222,10 +182,7 @@ async function wrapPrefs(plain, key) {
   const k = resolveKey(key);
   const next = plainPrefs(plain);
   if (!k) return next;
-  return {
-    profileId: next.profileId,
-    enc: await seal({ weightUnit: next.weightUnit }, k),
-  };
+  return { profileId: next.profileId, enc: await seal({ weightUnit: next.weightUnit }, k) };
 }
 async function unwrapPrefs(row, profileId, key) {
   if (!row) return { profileId, weightUnit: "kg" };
@@ -240,24 +197,40 @@ async function mapAll(rows, unwrap) {
   return out;
 }
 
+// ----- raw list helpers -----
+
+const profilesRaw = () => kv.getJson(K.profiles, []);
+const readingsRaw = (pid) => kv.getJson(K.readings(pid), []);
+const remindersRaw = (pid) => kv.getJson(K.reminders(pid), []);
+const prefsRaw = (pid) => kv.getJson(K.prefs(pid), null);
+
+async function readingKeys() {
+  return kv.keys("readings:");
+}
+async function reminderKeys() {
+  return kv.keys("reminders:");
+}
+async function prefsKeys() {
+  return kv.keys("prefs:");
+}
+
 // ----- Profiles -----
 export async function listProfiles() {
-  const db = await getDB();
-  return mapAll(await db.getAll("profiles"), unwrapProfile);
+  return mapAll(await profilesRaw(), unwrapProfile);
 }
 export async function addProfile(name) {
-  const db = await getDB();
-  const profiles = await db.getAll("profiles");
-  const color = PROFILE_COLORS[profiles.length % PROFILE_COLORS.length];
+  const rows = await profilesRaw();
+  const color = PROFILE_COLORS[rows.length % PROFILE_COLORS.length];
   const plain = {
     id: uid(),
-    name: name.trim() || "New profile",
+    name: String(name || "").trim() || "New profile",
     color,
     photo: "",
     gender: "",
     birthDate: "",
   };
-  await db.put("profiles", await wrapProfile(plain));
+  rows.push(await wrapProfile(plain));
+  await kv.setJson(K.profiles, rows);
   await ensurePreferences(plain.id);
   return plain;
 }
@@ -266,10 +239,10 @@ export async function renameProfile(id, name) {
 }
 
 export async function updateProfile(id, patch = {}) {
-  const db = await getDB();
-  const row = await db.get("profiles", id);
-  if (!row) return null;
-  const plain = await unwrapProfile(row);
+  const rows = await profilesRaw();
+  const idx = rows.findIndex((r) => r.id === id);
+  if (idx === -1) return null;
+  const plain = await unwrapProfile(rows[idx]);
   if (typeof patch.name === "string") {
     const name = patch.name.trim();
     if (name) plain.name = name;
@@ -277,26 +250,14 @@ export async function updateProfile(id, patch = {}) {
   if ("gender" in patch) plain.gender = patch.gender || "";
   if ("birthDate" in patch) plain.birthDate = patch.birthDate || "";
   if ("photo" in patch) plain.photo = patch.photo || "";
-  await db.put("profiles", await wrapProfile(plain));
+  rows[idx] = await wrapProfile(plain);
+  await kv.setJson(K.profiles, rows);
   return plain;
 }
 export async function deleteProfile(id) {
-  const db = await getDB();
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences"],
-    "readwrite"
-  );
-  const rIdx = tx.objectStore("readings").index("profileId");
-  for await (const cursor of rIdx.iterate(id)) {
-    await cursor.delete();
-  }
-  const remIdx = tx.objectStore("reminders").index("profileId");
-  for await (const cursor of remIdx.iterate(id)) {
-    await cursor.delete();
-  }
-  await tx.objectStore("preferences").delete(id);
-  await tx.objectStore("profiles").delete(id);
-  await tx.done;
+  const rows = await profilesRaw();
+  await kv.setJson(K.profiles, rows.filter((r) => r.id !== id));
+  await kv.removeMany([K.readings(id), K.reminders(id), K.prefs(id)]);
 }
 
 export async function getActiveProfileId() {
@@ -308,97 +269,106 @@ export async function setActiveProfileId(id) {
 
 // ----- Preferences -----
 export async function getPreferences(profileId) {
-  const db = await getDB();
-  const row = await db.get("preferences", profileId);
-  return unwrapPrefs(row, profileId);
+  return unwrapPrefs(await prefsRaw(profileId), profileId);
 }
 export async function setWeightUnit(profileId, unit) {
   if (unit !== "kg" && unit !== "lb") return;
-  const db = await getDB();
-  const current = await unwrapPrefs(await db.get("preferences", profileId), profileId);
+  const current = await unwrapPrefs(await prefsRaw(profileId), profileId);
   current.weightUnit = unit;
-  await db.put("preferences", await wrapPrefs(current));
+  await kv.setJson(K.prefs(profileId), await wrapPrefs(current));
 }
 async function ensurePreferences(profileId) {
-  const db = await getDB();
-  const existing = await db.get("preferences", profileId);
+  const existing = await prefsRaw(profileId);
   if (!existing) {
-    await db.put("preferences", await wrapPrefs({ profileId, weightUnit: "kg" }));
+    await kv.setJson(K.prefs(profileId), await wrapPrefs({ profileId, weightUnit: "kg" }));
   }
 }
 
 // ----- Readings -----
 export async function listReadings(profileId) {
-  const db = await getDB();
-  return mapAll(await db.getAllFromIndex("readings", "profileId", profileId), unwrapReading);
+  return mapAll(await readingsRaw(profileId), unwrapReading);
 }
 export async function listAllReadings() {
-  const db = await getDB();
-  return mapAll(await db.getAll("readings"), unwrapReading);
+  const out = [];
+  for (const key of await readingKeys()) {
+    const rows = await kv.getJson(key, []);
+    out.push(...(await mapAll(rows, unwrapReading)));
+  }
+  return out;
 }
 export async function addReading(profileId, reading) {
-  const db = await getDB();
   const plain = { id: uid(), profileId, ...reading };
-  await db.put("readings", await wrapReading(plain));
+  const rows = await readingsRaw(profileId);
+  rows.push(await wrapReading(plain));
+  await kv.setJson(K.readings(profileId), rows);
   return plain;
 }
 export async function addReadingsBulk(profileId, readings) {
   const plains = [];
-  const wrapped = [];
+  const rows = await readingsRaw(profileId);
   for (const r of readings) {
     const plain = { id: uid(), profileId, ...r };
     plains.push(plain);
-    wrapped.push(await wrapReading(plain));
+    rows.push(await wrapReading(plain));
   }
-  const db = await getDB();
-  const tx = db.transaction("readings", "readwrite");
-  for (const row of wrapped) await tx.store.put(row);
-  await tx.done;
+  await kv.setJson(K.readings(profileId), rows);
   return plains;
 }
-export async function removeReading(id) {
-  const db = await getDB();
-  await db.delete("readings", id);
+export async function removeReading(id, profileId) {
+  const keys = profileId ? [K.readings(profileId)] : await readingKeys();
+  for (const key of keys) {
+    const rows = await kv.getJson(key, []);
+    const next = rows.filter((r) => r.id !== id);
+    if (next.length !== rows.length) {
+      await kv.setJson(key, next);
+      return;
+    }
+  }
 }
 export async function clearReadings(profileId) {
-  const db = await getDB();
-  const tx = db.transaction("readings", "readwrite");
-  const idx = tx.store.index("profileId");
-  for await (const cursor of idx.iterate(profileId)) {
-    await cursor.delete();
-  }
-  await tx.done;
+  await kv.setJson(K.readings(profileId), []);
 }
 
 // ----- Reminders -----
 export async function listReminders(profileId) {
-  const db = await getDB();
-  return mapAll(await db.getAllFromIndex("reminders", "profileId", profileId), unwrapReminder);
+  return mapAll(await remindersRaw(profileId), unwrapReminder);
 }
 export async function addReminder(profileId, reminder) {
-  const db = await getDB();
   const plain = { id: uid(), profileId, enabled: true, ...reminder };
-  await db.put("reminders", await wrapReminder(plain));
+  const rows = await remindersRaw(profileId);
+  rows.push(await wrapReminder(plain));
+  await kv.setJson(K.reminders(profileId), rows);
   return plain;
 }
-export async function toggleReminder(id) {
-  const db = await getDB();
-  const row = await db.get("reminders", id);
-  if (!row) return;
-  const plain = await unwrapReminder(row);
-  plain.enabled = !plain.enabled;
-  await db.put("reminders", await wrapReminder(plain));
-  return plain;
+export async function toggleReminder(id, profileId) {
+  const keys = profileId ? [K.reminders(profileId)] : await reminderKeys();
+  for (const key of keys) {
+    const rows = await kv.getJson(key, []);
+    const idx = rows.findIndex((r) => r.id === id);
+    if (idx === -1) continue;
+    const plain = await unwrapReminder(rows[idx]);
+    plain.enabled = !plain.enabled;
+    rows[idx] = await wrapReminder(plain);
+    await kv.setJson(key, rows);
+    return plain;
+  }
+  return null;
 }
-export async function removeReminder(id) {
-  const db = await getDB();
-  await db.delete("reminders", id);
+export async function removeReminder(id, profileId) {
+  const keys = profileId ? [K.reminders(profileId)] : await reminderKeys();
+  for (const key of keys) {
+    const rows = await kv.getJson(key, []);
+    const next = rows.filter((r) => r.id !== id);
+    if (next.length !== rows.length) {
+      await kv.setJson(key, next);
+      return;
+    }
+  }
 }
 
 // ----- Backup config (stored in meta) -----
 const DEFAULT_BACKUP = {
   enabled: false,
-  handle: null,
   fileName: null,
   lastBackupAt: 0,
   backedUpIds: [],
@@ -406,266 +376,133 @@ const DEFAULT_BACKUP = {
 
 export async function getBackupConfig() {
   const value = await metaGet(META_KEY_BACKUP);
-  return { ...DEFAULT_BACKUP, ...(value || {}) };
+  const { handle, ...rest } = value || {};
+  return { ...DEFAULT_BACKUP, ...rest };
 }
 
 export async function setBackupConfig(partial) {
   const cur = await getBackupConfig();
-  const next = { ...cur, ...partial };
+  const { handle, ...rest } = partial || {};
+  const next = { ...cur, ...rest };
   await metaSet(META_KEY_BACKUP, next);
   return next;
 }
 
-export async function resealAllRecords(oldKey, newKey) {
-  const db = await getDB();
-  const [profiles, readings, reminders, prefs] = await Promise.all([
-    db.getAll("profiles"),
-    db.getAll("readings"),
-    db.getAll("reminders"),
-    db.getAll("preferences"),
-  ]);
+// ----- Re-keying -----
+
+async function rewriteAll(mapProfile, mapReading, mapReminder, mapPrefs) {
+  const profiles = await profilesRaw();
   const nextProfiles = [];
-  for (const row of profiles) {
-    nextProfiles.push(await wrapProfile(await unwrapProfile(row, oldKey), newKey));
+  for (const row of profiles) nextProfiles.push(await mapProfile(row));
+  await kv.setJson(K.profiles, nextProfiles);
+
+  for (const key of await readingKeys()) {
+    const rows = await kv.getJson(key, []);
+    const next = [];
+    for (const row of rows) next.push(await mapReading(row));
+    await kv.setJson(key, next);
   }
-  const nextReadings = [];
-  for (const row of readings) {
-    nextReadings.push(await wrapReading(await unwrapReading(row, oldKey), newKey));
+  for (const key of await reminderKeys()) {
+    const rows = await kv.getJson(key, []);
+    const next = [];
+    for (const row of rows) next.push(await mapReminder(row));
+    await kv.setJson(key, next);
   }
-  const nextReminders = [];
-  for (const row of reminders) {
-    nextReminders.push(await wrapReminder(await unwrapReminder(row, oldKey), newKey));
+  for (const key of await prefsKeys()) {
+    const row = await kv.getJson(key, null);
+    if (!row) continue;
+    await kv.setJson(key, await mapPrefs(row));
   }
-  const nextPrefs = [];
-  for (const row of prefs) {
-    nextPrefs.push(await wrapPrefs(await unwrapPrefs(row, row.profileId, oldKey), newKey));
-  }
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences"],
-    "readwrite"
-  );
-  for (const row of nextProfiles) await tx.objectStore("profiles").put(row);
-  for (const row of nextReadings) await tx.objectStore("readings").put(row);
-  for (const row of nextReminders) await tx.objectStore("reminders").put(row);
-  for (const row of nextPrefs) await tx.objectStore("preferences").put(row);
-  await tx.done;
 }
 
-/** Decrypt every record back to plaintext and drop the vault. */
-export async function unsealAllRecords(key) {
-  const db = await getDB();
-  const [profiles, readings, reminders, prefs] = await Promise.all([
-    db.getAll("profiles"),
-    db.getAll("readings"),
-    db.getAll("reminders"),
-    db.getAll("preferences"),
-  ]);
-  const nextProfiles = [];
-  for (const row of profiles) {
-    nextProfiles.push(await wrapProfile(await unwrapProfile(row, key), null));
-  }
-  const nextReadings = [];
-  for (const row of readings) {
-    nextReadings.push(await wrapReading(await unwrapReading(row, key), null));
-  }
-  const nextReminders = [];
-  for (const row of reminders) {
-    nextReminders.push(await wrapReminder(await unwrapReminder(row, key), null));
-  }
-  const nextPrefs = [];
-  for (const row of prefs) {
-    nextPrefs.push(await wrapPrefs(await unwrapPrefs(row, row.profileId, key), null));
-  }
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences"],
-    "readwrite"
+export async function resealAllRecords(oldKey, newKey) {
+  await rewriteAll(
+    async (row) => wrapProfile(await unwrapProfile(row, oldKey), newKey),
+    async (row) => wrapReading(await unwrapReading(row, oldKey), newKey),
+    async (row) => wrapReminder(await unwrapReminder(row, oldKey), newKey),
+    async (row) => wrapPrefs(await unwrapPrefs(row, row.profileId, oldKey), newKey)
   );
-  for (const row of nextProfiles) await tx.objectStore("profiles").put(row);
-  for (const row of nextReadings) await tx.objectStore("readings").put(row);
-  for (const row of nextReminders) await tx.objectStore("reminders").put(row);
-  for (const row of nextPrefs) await tx.objectStore("preferences").put(row);
-  await tx.done;
+}
+
+/** Decrypt every record back to plaintext (vault is dropped by the caller). */
+export async function unsealAllRecords(key) {
+  await rewriteAll(
+    async (row) => wrapProfile(await unwrapProfile(row, key), null),
+    async (row) => wrapReading(await unwrapReading(row, key), null),
+    async (row) => wrapReminder(await unwrapReminder(row, key), null),
+    async (row) => wrapPrefs(await unwrapPrefs(row, row.profileId, key), null)
+  );
 }
 
 /** Encrypt leftover plaintext records after a passcode is created. */
 export async function sealLegacyRecords() {
   const key = getSessionKey();
-  const db = await getDB();
-  const [profiles, readings, reminders, prefs] = await Promise.all([
-    db.getAll("profiles"),
-    db.getAll("readings"),
-    db.getAll("reminders"),
-    db.getAll("preferences"),
-  ]);
-  const nextProfiles = [];
-  for (const row of profiles) {
-    if (isSealed(row)) continue;
-    nextProfiles.push(await wrapProfile(await unwrapProfile(row, key), key));
-  }
-  const nextReadings = [];
-  for (const row of readings) {
-    if (isSealed(row)) continue;
-    nextReadings.push(await wrapReading(await unwrapReading(row, key), key));
-  }
-  const nextReminders = [];
-  for (const row of reminders) {
-    if (isSealed(row)) continue;
-    nextReminders.push(await wrapReminder(await unwrapReminder(row, key), key));
-  }
-  const nextPrefs = [];
-  for (const row of prefs) {
-    if (isSealed(row)) continue;
-    nextPrefs.push(await wrapPrefs(await unwrapPrefs(row, row.profileId, key), key));
-  }
-  if (
-    nextProfiles.length + nextReadings.length + nextReminders.length + nextPrefs.length === 0
-  ) return;
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences"],
-    "readwrite"
+  await rewriteAll(
+    async (row) => (isSealed(row) ? row : wrapProfile(await unwrapProfile(row, key), key)),
+    async (row) => (isSealed(row) ? row : wrapReading(await unwrapReading(row, key), key)),
+    async (row) => (isSealed(row) ? row : wrapReminder(await unwrapReminder(row, key), key)),
+    async (row) => (isSealed(row) ? row : wrapPrefs(await unwrapPrefs(row, row.profileId, key), key))
   );
-  for (const row of nextProfiles) await tx.objectStore("profiles").put(row);
-  for (const row of nextReadings) await tx.objectStore("readings").put(row);
-  for (const row of nextReminders) await tx.objectStore("reminders").put(row);
-  for (const row of nextPrefs) await tx.objectStore("preferences").put(row);
-  await tx.done;
 }
 
 export async function wipeUserData() {
-  const db = await getDB();
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences", "meta"],
-    "readwrite"
-  );
-  await tx.objectStore("profiles").clear();
-  await tx.objectStore("readings").clear();
-  await tx.objectStore("reminders").clear();
-  await tx.objectStore("preferences").clear();
-  await tx.objectStore("meta").delete(META_KEY_VAULT);
-  await tx.objectStore("meta").delete(META_KEY_ACTIVE);
-  await tx.objectStore("meta").delete(META_KEY_BACKUP);
-  await tx.done;
+  const toRemove = [
+    K.profiles,
+    ...(await readingKeys()),
+    ...(await reminderKeys()),
+    ...(await prefsKeys()),
+    K.meta(META_KEY_VAULT),
+    K.meta(META_KEY_ACTIVE),
+    K.meta(META_KEY_BACKUP),
+  ];
+  await kv.removeMany(toRemove);
 }
 
-// ----- Initial bootstrap + one-time migration from localStorage -----
+// ----- Bootstrap + one-time import of data from the previous app -----
 
-const V3_KEY = "bp-note:v3";
-const V2_KEY = "bp-note:v2";
-const V1_KEY = "bp-note:v1";
+/**
+ * Write raw rows (possibly sealed) exactly as they were stored by the old app.
+ * @param {{profiles:any[], readings:any[], reminders:any[], preferences:any[], meta:any[]}} data
+ */
+export async function importRawRows(data) {
+  const profiles = data.profiles || [];
+  await kv.setJson(K.profiles, profiles);
 
-function upgradeReading(r) {
-  if (r && r.metrics) {
-    return { tags: [], ...r, tags: Array.isArray(r.tags) ? r.tags : [] };
-  }
-  const metrics = {};
-  if (Number.isFinite(r?.systolic) && Number.isFinite(r?.diastolic)) {
-    metrics.bp = { systolic: r.systolic, diastolic: r.diastolic };
-  }
-  if (Number.isFinite(r?.pulse)) metrics.pulse = r.pulse;
-  return {
-    id: r.id ?? uid(),
-    taken: r.taken,
-    arm: r.arm || "",
-    notes: r.notes || "",
-    tags: Array.isArray(r?.tags) ? r.tags : [],
-    metrics,
-  };
-}
-
-function readLegacyStore() {
-  const parse = (key) => {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  };
-
-  const v3 = parse(V3_KEY);
-  if (v3 && Array.isArray(v3.profiles) && v3.profiles.length) {
-    return v3;
-  }
-
-  const v2 = parse(V2_KEY);
-  if (v2 && Array.isArray(v2.profiles) && v2.profiles.length) {
-    const data = {};
-    for (const p of v2.profiles) {
-      const pd = v2.data?.[p.id] || {};
-      data[p.id] = {
-        readings: (pd.readings || []).map(upgradeReading),
-        reminders: pd.reminders || [],
-        preferences: { weightUnit: "kg", ...(pd.preferences || {}) },
-      };
+  const byProfile = (rows) => {
+    const map = new Map();
+    for (const r of rows || []) {
+      if (!r?.profileId) continue;
+      if (!map.has(r.profileId)) map.set(r.profileId, []);
+      map.get(r.profileId).push(r);
     }
-    return {
-      profiles: v2.profiles,
-      activeProfileId: v2.activeProfileId || v2.profiles[0].id,
-      data,
-    };
+    return map;
+  };
+  for (const [pid, rows] of byProfile(data.readings)) await kv.setJson(K.readings(pid), rows);
+  for (const [pid, rows] of byProfile(data.reminders)) await kv.setJson(K.reminders(pid), rows);
+  for (const row of data.preferences || []) {
+    if (row?.profileId) await kv.setJson(K.prefs(row.profileId), row);
   }
-
-  const v1 = parse(V1_KEY);
-  if (Array.isArray(v1)) {
-    const defaultId = uid();
-    return {
-      profiles: [{ id: defaultId, name: "Me", color: PROFILE_COLORS[0] }],
-      activeProfileId: defaultId,
-      data: {
-        [defaultId]: {
-          readings: v1.map(upgradeReading),
-          reminders: [],
-          preferences: { weightUnit: "kg" },
-        },
-      },
-    };
+  for (const m of data.meta || []) {
+    if (m?.key && m.key !== META_KEY_MIGRATED && m.key !== META_KEY_BACKUP) {
+      await metaSet(m.key, m.value);
+    }
   }
-
-  return null;
 }
 
-async function migrateFromLocalStorageIfNeeded() {
+/** Open storage and import leftover data from the old app. Does not create profiles. */
+export async function openAndMigrate() {
   const already = await metaGet(META_KEY_MIGRATED);
   if (already) return { migrated: false };
-
-  const legacy = readLegacyStore();
-  if (!legacy) {
-    await metaSet(META_KEY_MIGRATED, true);
-    return { migrated: false };
+  let legacy = null;
+  try {
+    legacy = await readLegacyData();
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.warn("Legacy data import failed:", e);
   }
-
-  const db = await getDB();
-  const tx = db.transaction(
-    ["profiles", "readings", "reminders", "preferences", "meta"],
-    "readwrite"
-  );
-
-  for (const p of legacy.profiles) {
-    await tx.objectStore("profiles").put({ id: p.id, name: p.name, color: p.color });
-    const pd = legacy.data?.[p.id] || {};
-    const prefs = { profileId: p.id, weightUnit: pd.preferences?.weightUnit || "kg" };
-    await tx.objectStore("preferences").put(prefs);
-    for (const r of pd.readings || []) {
-      const row = { ...upgradeReading(r), profileId: p.id };
-      if (!row.id) row.id = uid();
-      await tx.objectStore("readings").put(row);
-    }
-    for (const rem of pd.reminders || []) {
-      const row = { id: rem.id || uid(), profileId: p.id, ...rem };
-      if (typeof row.enabled !== "boolean") row.enabled = true;
-      await tx.objectStore("reminders").put(row);
-    }
-  }
-
-  await tx.objectStore("meta").put({ key: META_KEY_ACTIVE, value: legacy.activeProfileId });
-  await tx.objectStore("meta").put({ key: META_KEY_MIGRATED, value: true });
-  await tx.done;
-
-  return { migrated: true, profileCount: legacy.profiles.length };
-}
-
-/** Open the DB and import any leftover localStorage data. Does not create profiles. */
-export async function openAndMigrate() {
-  await getDB();
-  return migrateFromLocalStorageIfNeeded();
+  if (legacy) await importRawRows(legacy);
+  await metaSet(META_KEY_MIGRATED, true);
+  return { migrated: !!legacy, profileCount: legacy?.profiles?.length || 0 };
 }
 
 export async function ensureDefaultProfile() {
@@ -683,10 +520,4 @@ export async function ensureDefaultProfile() {
   }
 
   return { activeProfileId: activeId, profiles };
-}
-
-/** @deprecated Use openAndMigrate + ensureDefaultProfile after unlock. */
-export async function bootstrap() {
-  await openAndMigrate();
-  return ensureDefaultProfile();
 }

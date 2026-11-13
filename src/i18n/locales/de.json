@@ -140,11 +140,11 @@
     "searchPlaceholder": "Notizen, Tags, Kategorie, Werte suchen…",
     "anyTag": "Alle Tags",
     "range": {
-      "all": "Gesamt",
       "7": "Letzte 7 Tage",
       "30": "Letzte 30 Tage",
       "90": "Letzte 90 Tage",
-      "365": "Letztes Jahr"
+      "365": "Letztes Jahr",
+      "all": "Gesamt"
     },
     "cols": {
       "when": "Wann",
@@ -172,7 +172,8 @@
     "unsupported": "Dieser Browser unterstützt keine Benachrichtigungen.",
     "denied": "Benachrichtigungen sind blockiert. In den Browser‑Einstellungen aktivieren.",
     "prompt": "Aktiviere Browser‑Benachrichtigungen, um pünktlich erinnert zu werden.",
-    "footer": "Erinnerungen laufen bei geöffneter App. Für mobile Geräte als PWA installieren."
+    "footer": "Erinnerungen laufen bei geöffneter App. Für mobile Geräte als PWA installieren.",
+    "footerNative": "Erinnerungen werden vom Telefon zugestellt, auch wenn die App geschlossen ist."
   },
   "backup": {
     "heading": "Auto‑Backup",

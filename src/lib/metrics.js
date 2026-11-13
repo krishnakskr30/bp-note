@@ -12,8 +12,7 @@ export const METRICS = [
     id: "bp",
     label: "Blood Pressure",
     unit: "mmHg",
-    color: "var(--accent)",
-    /** returns null if not measured */
+    color: "accent", // theme color key
     getPoints(reading) {
       const bp = reading.metrics?.bp;
       if (!bp) return null;
@@ -22,7 +21,6 @@ export const METRICS = [
         { series: "Diastolic", value: bp.diastolic },
       ];
     },
-    /** short summary text for a reading */
     formatShort(reading) {
       const bp = reading.metrics?.bp;
       return bp ? `${bp.systolic}/${bp.diastolic}` : null;
@@ -37,7 +35,7 @@ export const METRICS = [
     id: "pulse",
     label: "Pulse",
     unit: "bpm",
-    color: "var(--warn)",
+    color: "warn",
     getPoints(reading) {
       const p = reading.metrics?.pulse;
       return p == null ? null : [{ series: "Pulse", value: p }];
@@ -51,7 +49,7 @@ export const METRICS = [
     id: "spo2",
     label: "SpO₂",
     unit: "%",
-    color: "var(--accent-2)",
+    color: "accent2",
     getPoints(reading) {
       const v = reading.metrics?.spo2;
       return v == null ? null : [{ series: "SpO₂", value: v }];
@@ -62,16 +60,14 @@ export const METRICS = [
     categorize(reading) {
       const v = reading.metrics?.spo2;
       if (v == null) return null;
-      if (v >= 95) return { label: "Normal", cls: "cat-normal" };
-      if (v >= 90) return { label: "Mild low", cls: "cat-elevated" };
-      return { label: "Severe low", cls: "cat-crisis" };
+      return categorizeSpo2(v);
     },
   },
   {
     id: "weight",
     label: "Weight",
-    unit: "kg",         // display unit (values converted at read-time)
-    color: "var(--accent)",
+    unit: "kg",
+    color: "accent",
     getPoints(reading, opts = { unit: "kg" }) {
       const w = reading.metrics?.weight;
       if (!w) return null;
@@ -85,6 +81,12 @@ export const METRICS = [
     categorize() { return null; },
   },
 ];
+
+export function categorizeSpo2(v) {
+  if (v >= 95) return { label: "Normal", cls: "cat-normal" };
+  if (v >= 90) return { label: "Mild low", cls: "cat-elevated" };
+  return { label: "Severe low", cls: "cat-crisis" };
+}
 
 /** id → definition */
 export const METRIC_BY_ID = Object.fromEntries(METRICS.map((m) => [m.id, m]));

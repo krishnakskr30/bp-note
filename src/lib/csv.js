@@ -1,5 +1,6 @@
 import { METRIC_BY_ID } from "./metrics.js";
 import { dedupeTags } from "./tags.js";
+import { utf8ToBytes } from "@noble/ciphers/utils.js";
 
 /** CSV columns. `profile_name` is optional on import (row goes into active profile). */
 export const CSV_COLUMNS = [
@@ -61,32 +62,18 @@ export function readingsToCsv(readings, profileNamesById = {}, { includeHeader =
   return lines.join("\n");
 }
 
-/** Build a CSV blob for the given readings (no download side-effect). */
+/** Build a CSV file for the given readings: { bytes, filename, mimeType }. */
 export function buildCsv(readings, profileName = "") {
   const namesById = {};
   for (const r of readings) if (r.profileId) namesById[r.profileId] = profileName;
   const csv = readingsToCsv(readings, namesById, { includeHeader: true });
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const stamp = new Date().toISOString().slice(0, 10);
   const safe = (profileName || "profile").replace(/[^a-z0-9-_]+/gi, "_").toLowerCase();
   return {
-    blob,
+    bytes: utf8ToBytes(csv),
     filename: `bp-note-${safe}-${stamp}.csv`,
     mimeType: "text/csv",
   };
-}
-
-/** User-facing single-profile CSV download (used by "Export CSV" button). */
-export function exportCsv(readings, profileName = "") {
-  const { blob, filename } = buildCsv(readings, profileName);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 /** Parse CSV text into row objects keyed by lower-cased headers. */
@@ -111,7 +98,7 @@ export function parseCsv(text) {
   }
   if (field.length || row.length) { row.push(field); rows.push(row); }
   if (!rows.length) return [];
-  const header = rows.shift().map((h) => h.trim().toLowerCase());
+  const header = rows.shift().map((h) => h.replace(/^﻿/, "").trim().toLowerCase());
   return rows
     .filter((r) => r.length && r.some((v) => v !== ""))
     .map((r) => Object.fromEntries(header.map((h, idx) => [h, (r[idx] ?? "").trim()])));
@@ -139,7 +126,8 @@ export function csvRowToReading(row) {
   if (Object.keys(metrics).length === 0) return null;
 
   const takenRaw = row.taken_iso || row.taken || row.when || "";
-  const taken = takenRaw ? new Date(takenRaw).toISOString() : new Date().toISOString();
+  const parsed = takenRaw ? new Date(takenRaw) : new Date();
+  const taken = Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 
   let tags = [];
   if (row.tags) tags = dedupeTags(row.tags.split(/[|,]/));

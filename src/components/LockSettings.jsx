@@ -1,182 +1,112 @@
 import { useState } from "react";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { confirm } from "../lib/dialogs";
+import { Button, Card, Field, Input, Row, T } from "../ui";
 
-export default function LockSettings({
-  enabled,
-  onEnable,
-  onLock,
-  onChangePasscode,
-  onDisable,
-  busy,
-}) {
+export default function LockSettings({ enabled, onEnable, onLock, onChangePasscode, onDisable, busy }) {
   const { t } = useTranslation();
   const [panel, setPanel] = useState(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [confirmValue, setConfirmValue] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [ok, setOk] = useState("");
 
-  const reset = () => {
-    setCurrent("");
-    setNext("");
-    setConfirm("");
-    setErrorCode("");
-  };
-
+  const reset = () => { setCurrent(""); setNext(""); setConfirmValue(""); setErrorCode(""); };
   const togglePanel = (name) => {
-    setOk("");
-    setErrorCode("");
+    setOk(""); setErrorCode("");
     setPanel((cur) => (cur === name ? null : name));
-    setCurrent("");
-    setNext("");
-    setConfirm("");
+    setCurrent(""); setNext(""); setConfirmValue("");
   };
 
-  const mismatch = next.length > 0 && confirm.length > 0 && next !== confirm;
+  const mismatch = next.length > 0 && confirmValue.length > 0 && next !== confirmValue;
 
-  const submitEnable = async (e) => {
-    e.preventDefault();
-    if (busy || next.length < 4 || next !== confirm) return;
-    setErrorCode("");
-    setOk("");
+  const run = async (guard, action, okCode) => {
+    if (busy || !guard) return;
+    setErrorCode(""); setOk("");
     try {
-      await onEnable(next);
+      await action();
       reset();
       setPanel(null);
-      setOk("on");
+      setOk(okCode);
     } catch (err) {
       setErrorCode(err.code || "bad");
     }
   };
 
-  const submitChange = async (e) => {
-    e.preventDefault();
-    if (busy || current.length < 4 || next.length < 4 || next !== confirm) return;
-    setErrorCode("");
-    setOk("");
-    try {
-      await onChangePasscode(current, next);
-      reset();
-      setPanel(null);
-      setOk("changed");
-    } catch (err) {
-      setErrorCode(err.code || "bad");
-    }
-  };
-
-  const submitDisable = async (e) => {
-    e.preventDefault();
+  const submitEnable = () => run(next.length >= 4 && next === confirmValue, () => onEnable(next), "on");
+  const submitChange = () => run(current.length >= 4 && next.length >= 4 && next === confirmValue, () => onChangePasscode(current, next), "changed");
+  const submitDisable = async () => {
     if (busy || current.length < 4) return;
-    if (!window.confirm(t("lock.turnOffConfirm"))) return;
-    setErrorCode("");
-    setOk("");
-    try {
-      await onDisable(current);
-      reset();
-      setPanel(null);
-      setOk("off");
-    } catch (err) {
-      setErrorCode(err.code || "bad");
-    }
+    if (!(await confirm(t("lock.turnOffConfirm"), { destructive: true, confirmText: t("lock.turnOff") }))) return;
+    run(true, () => onDisable(current), "off");
   };
+
+  const errorText = errorCode ? t(`lock.errors.${errorCode}`, { defaultValue: t("lock.errors.bad") }) : null;
 
   return (
-    <div className="card">
-      <h2>{t("lock.settingsHeading")}</h2>
-      <p className="hint" style={{ marginTop: 0 }}>
-        {enabled ? t("lock.settingsHintOn") : t("lock.settingsHintOff")}
-      </p>
-      {ok === "on" && <p className="hint">{t("lock.turnedOn")}</p>}
-      {ok === "off" && <p className="hint">{t("lock.turnedOff")}</p>}
-      {ok === "changed" && <p className="hint">{t("lock.changed")}</p>}
+    <Card title={t("lock.settingsHeading")}>
+      <T variant="hint" style={{ marginTop: 0, marginBottom: 10 }}>{enabled ? t("lock.settingsHintOn") : t("lock.settingsHintOff")}</T>
+      {ok === "on" && <T variant="hint" style={{ marginBottom: 8 }}>{t("lock.turnedOn")}</T>}
+      {ok === "off" && <T variant="hint" style={{ marginBottom: 8 }}>{t("lock.turnedOff")}</T>}
+      {ok === "changed" && <T variant="hint" style={{ marginBottom: 8 }}>{t("lock.changed")}</T>}
 
-      {!enabled && (
-        <div className="actions">
-          <button type="button" className="secondary" onClick={() => togglePanel("enable")}>
-            {t("lock.turnOn")}
-          </button>
-        </div>
-      )}
-
-      {enabled && (
-        <div className="actions">
-          <button type="button" className="secondary" onClick={onLock}>
-            {t("lock.lockNow")}
-          </button>
-          <button type="button" className="secondary" onClick={() => togglePanel("change")}>
-            {t("lock.change")}
-          </button>
-          <button type="button" className="secondary" onClick={() => togglePanel("disable")}>
-            {t("lock.turnOff")}
-          </button>
-        </div>
+      {!enabled ? (
+        <Row>
+          <Button variant="secondary" title={t("lock.turnOn")} onPress={() => togglePanel("enable")} />
+        </Row>
+      ) : (
+        <Row>
+          <Button variant="secondary" title={t("lock.lockNow")} onPress={onLock} />
+          <Button variant="secondary" title={t("lock.change")} onPress={() => togglePanel("change")} />
+          <Button variant="secondary" title={t("lock.turnOff")} onPress={() => togglePanel("disable")} />
+        </Row>
       )}
 
       {panel === "enable" && (
-        <form className="lock-change" onSubmit={submitEnable}>
-          <label htmlFor="new-pass">{t("lock.passcode")}</label>
-          <input
-            id="new-pass"
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            minLength={4}
-            maxLength={64}
-          />
-          <label htmlFor="new-pass2">{t("lock.confirm")}</label>
-          <input
-            id="new-pass2"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            minLength={4}
-            maxLength={64}
-          />
-          {mismatch && <div className="lock-error">{t("lock.mismatch")}</div>}
-          {errorCode && (
-            <div className="lock-error">{t(`lock.errors.${errorCode}`, { defaultValue: t("lock.errors.bad") })}</div>
-          )}
-          <p className="hint">{t("lock.setupHint")}</p>
-          <button type="submit" disabled={busy || next.length < 4 || next !== confirm}>
-            {busy ? t("lock.working") : t("lock.turnOn")}
-          </button>
-        </form>
+        <View style={{ gap: 6, marginTop: 12 }}>
+          <Field label={t("lock.passcode")}>
+            <Input secureTextEntry value={next} onChangeText={setNext} maxLength={64} autoComplete="new-password" />
+          </Field>
+          <Field label={t("lock.confirm")}>
+            <Input secureTextEntry value={confirmValue} onChangeText={setConfirmValue} maxLength={64} autoComplete="new-password" onSubmit={submitEnable} />
+          </Field>
+          {mismatch && <T variant="danger">{t("lock.mismatch")}</T>}
+          {errorText && <T variant="danger">{errorText}</T>}
+          <T variant="hint">{t("lock.setupHint")}</T>
+          <Button title={busy ? t("lock.working") : t("lock.turnOn")} onPress={submitEnable} disabled={busy || next.length < 4 || next !== confirmValue} loading={busy} />
+        </View>
       )}
 
       {panel === "change" && (
-        <form className="lock-change" onSubmit={submitChange}>
-          <label htmlFor="cur-pass">{t("lock.current")}</label>
-          <input id="cur-pass" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          <label htmlFor="chg-pass">{t("lock.passcode")}</label>
-          <input id="chg-pass" type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={4} />
-          <label htmlFor="chg-pass2">{t("lock.confirm")}</label>
-          <input id="chg-pass2" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={4} />
-          {mismatch && <div className="lock-error">{t("lock.mismatch")}</div>}
-          {errorCode && (
-            <div className="lock-error">{t(`lock.errors.${errorCode}`, { defaultValue: t("lock.errors.bad") })}</div>
-          )}
-          <button type="submit" disabled={busy || current.length < 4 || next.length < 4 || next !== confirm}>
-            {busy ? t("lock.working") : t("lock.savePasscode")}
-          </button>
-        </form>
+        <View style={{ gap: 6, marginTop: 12 }}>
+          <Field label={t("lock.current")}>
+            <Input secureTextEntry value={current} onChangeText={setCurrent} maxLength={64} />
+          </Field>
+          <Field label={t("lock.passcode")}>
+            <Input secureTextEntry value={next} onChangeText={setNext} maxLength={64} />
+          </Field>
+          <Field label={t("lock.confirm")}>
+            <Input secureTextEntry value={confirmValue} onChangeText={setConfirmValue} maxLength={64} onSubmit={submitChange} />
+          </Field>
+          {mismatch && <T variant="danger">{t("lock.mismatch")}</T>}
+          {errorText && <T variant="danger">{errorText}</T>}
+          <Button title={busy ? t("lock.working") : t("lock.savePasscode")} onPress={submitChange}
+            disabled={busy || current.length < 4 || next.length < 4 || next !== confirmValue} loading={busy} />
+        </View>
       )}
 
       {panel === "disable" && (
-        <form className="lock-change" onSubmit={submitDisable}>
-          <p className="hint" style={{ marginTop: 0 }}>{t("lock.turnOffHint")}</p>
-          <label htmlFor="off-pass">{t("lock.current")}</label>
-          <input id="off-pass" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-          {errorCode && (
-            <div className="lock-error">{t(`lock.errors.${errorCode}`, { defaultValue: t("lock.errors.bad") })}</div>
-          )}
-          <button type="submit" disabled={busy || current.length < 4}>
-            {busy ? t("lock.working") : t("lock.turnOff")}
-          </button>
-        </form>
+        <View style={{ gap: 6, marginTop: 12 }}>
+          <T variant="hint">{t("lock.turnOffHint")}</T>
+          <Field label={t("lock.current")}>
+            <Input secureTextEntry value={current} onChangeText={setCurrent} maxLength={64} onSubmit={submitDisable} />
+          </Field>
+          {errorText && <T variant="danger">{errorText}</T>}
+          <Button title={busy ? t("lock.working") : t("lock.turnOff")} onPress={submitDisable} disabled={busy || current.length < 4} loading={busy} />
+        </View>
       )}
-    </div>
+    </Card>
   );
 }

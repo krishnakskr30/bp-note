@@ -1,25 +1,22 @@
 import { useMemo, useState } from "react";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { getDefaultTags, dedupeTags, normalizeTag } from "../lib/tags.js";
+import { useTheme } from "../theme";
+import { Chip, Input } from "../ui";
 
 /**
  * Tag chip input with suggestions.
- * @param {object} p
- * @param {string[]} p.value       - currently selected tags
- * @param {(tags:string[])=>void} p.onChange
- * @param {string[]} [p.suggestions] - user's previously used tags (highest priority)
+ * value: string[]; onChange(tags); suggestions: previously used tags
  */
 export default function TagInput({ value = [], onChange, suggestions = [] }) {
   const { t: tr } = useTranslation();
+  const { colors, borderWidth } = useTheme();
   const [text, setText] = useState("");
 
   const selected = value;
-  const selectedLower = useMemo(
-    () => new Set(selected.map((t) => t.toLowerCase())),
-    [selected]
-  );
+  const selectedLower = useMemo(() => new Set(selected.map((t) => t.toLowerCase())), [selected]);
 
-  // suggestion pool: user's tags first, then translated defaults; exclude currently selected
   const pool = useMemo(() => {
     const merged = dedupeTags([...suggestions, ...getDefaultTags(tr)]);
     return merged.filter((t) => !selectedLower.has(t.toLowerCase()));
@@ -33,65 +30,56 @@ export default function TagInput({ value = [], onChange, suggestions = [] }) {
 
   const add = (raw) => {
     const t = normalizeTag(raw);
-    if (!t) return;
-    if (selectedLower.has(t.toLowerCase())) return;
+    if (!t || selectedLower.has(t.toLowerCase())) { setText(""); return; }
     onChange(dedupeTags([...selected, t]));
     setText("");
   };
-
-  const remove = (t) => {
-    onChange(selected.filter((x) => x.toLowerCase() !== t.toLowerCase()));
-  };
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      if (text.trim()) add(text);
-    } else if (e.key === "Backspace" && !text && selected.length) {
-      remove(selected[selected.length - 1]);
-    }
-  };
+  const remove = (t) => onChange(selected.filter((x) => x.toLowerCase() !== t.toLowerCase()));
 
   return (
-    <div className="tag-input">
-      <div className="tag-chips">
+    <View style={{ gap: 8 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          flexWrap: "wrap",
+          gap: 6,
+          alignItems: "center",
+          backgroundColor: colors.panel2,
+          borderColor: colors.border,
+          borderWidth,
+          borderRadius: 10,
+          paddingVertical: 6,
+          paddingHorizontal: 10,
+          minHeight: 44,
+        }}
+      >
         {selected.map((t) => (
-          <span key={t} className="chip">
-            {t}
-            <button
-              type="button"
-              className="chip-x"
-              aria-label={`Remove ${t}`}
-              onClick={() => remove(t)}
-            >
-              ×
-            </button>
-          </span>
+          <Chip key={t} label={t} small onRemove={() => remove(t)} />
         ))}
-        <input
-          type="text"
+        <Input
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={handleKeyDown}
+          onChangeText={(v) => {
+            if (v.endsWith(",")) add(v.slice(0, -1));
+            else setText(v);
+          }}
+          onSubmit={() => add(text)}
+          blurOnSubmit={false}
+          onKeyPress={(e) => {
+            if (e.nativeEvent.key === "Backspace" && !text && selected.length) remove(selected[selected.length - 1]);
+          }}
           placeholder={selected.length ? "" : tr("form.tagsPlaceholder")}
+          style={{ flex: 1, minWidth: 120, backgroundColor: "transparent", borderWidth: 0, paddingVertical: 4, paddingHorizontal: 2 }}
+          autoCapitalize="none"
+          returnKeyType="done"
         />
-      </div>
-
+      </View>
       {filtered.length > 0 && (
-        <div className="tag-suggestions">
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {filtered.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="chip suggestion"
-              onClick={() => add(t)}
-              title={`Add "${t}"`}
-            >
-              + {t}
-            </button>
+            <Chip key={t} label={`+ ${t}`} small outline onPress={() => add(t)} />
           ))}
-        </div>
+        </View>
       )}
-    </div>
+    </View>
   );
 }

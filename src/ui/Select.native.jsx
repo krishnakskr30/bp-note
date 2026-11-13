@@ -1,0 +1,89 @@
+import { useState } from "react";
+import { FlatList, Modal, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "../theme";
+
+/**
+ * Dropdown replacement for iOS/Android: a button that opens a bottom sheet list.
+ * options: [{ value, label }]
+ */
+export function Select({ value, options, onChange, placeholder = "Select…", style, accessibilityLabel }) {
+  const { colors, borderWidth } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => String(o.value) === String(value));
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={({ pressed }) => [
+          {
+            backgroundColor: colors.panel2,
+            borderColor: colors.border,
+            borderWidth,
+            borderRadius: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            opacity: pressed ? 0.8 : 1,
+          },
+          style,
+        ]}
+      >
+        <Text style={{ color: current ? colors.text : colors.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+          {current ? current.label : placeholder}
+        </Text>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>▾</Text>
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }} onPress={() => setOpen(false)}>
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.panel,
+              borderTopLeftRadius: 16,
+              borderTopRightRadius: 16,
+              borderColor: colors.border,
+              borderWidth,
+              paddingBottom: insets.bottom + 8,
+              maxHeight: "70%",
+            }}
+          >
+            <FlatList
+              data={options}
+              keyExtractor={(o) => String(o.value)}
+              contentContainerStyle={{ padding: 8 }}
+              renderItem={({ item }) => {
+                const selected = String(item.value) === String(value);
+                return (
+                  <Pressable
+                    onPress={() => { setOpen(false); onChange?.(item.value); }}
+                    style={({ pressed }) => ({
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      borderRadius: 10,
+                      backgroundColor: selected ? colors.panel2 : pressed ? colors.panel2 : "transparent",
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                    })}
+                  >
+                    <Text style={{ color: selected ? colors.accent : colors.text, fontSize: 15, fontWeight: selected ? "700" : "400" }}>
+                      {item.label}
+                    </Text>
+                    {selected ? <Text style={{ color: colors.accent }}>✓</Text> : null}
+                  </Pressable>
+                );
+              }}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}

@@ -32,14 +32,6 @@ export async function hasVault() {
   return !!(meta && meta.salt && meta.verifier);
 }
 
-function assertCrypto() {
-  if (typeof crypto === "undefined" || !crypto.subtle) {
-    const err = new Error("Secure encryption needs HTTPS or localhost.");
-    err.code = "no-crypto";
-    throw err;
-  }
-}
-
 async function waitIfThrottled() {
   const wait = lockedUntil - Date.now();
   if (wait > 0) {
@@ -59,7 +51,6 @@ function registerFailure() {
 }
 
 export async function setupVault(secret) {
-  assertCrypto();
   const problem = validatePasscode(secret);
   if (problem) {
     const err = new Error("Invalid passcode");
@@ -74,12 +65,7 @@ export async function setupVault(secret) {
   const salt = randomBytes(16);
   const key = await deriveKey(secret, salt, VAULT_KDF.iterations);
   const verifier = await encryptJson(key, { magic: VAULT_MAGIC });
-  await setVaultMeta({
-    v: 1,
-    salt: bytesToB64(salt),
-    verifier,
-    kdf: VAULT_KDF,
-  });
+  await setVaultMeta({ v: 1, salt: bytesToB64(salt), verifier, kdf: VAULT_KDF });
   setSessionKey(key);
   failCount = 0;
   lockedUntil = 0;
@@ -87,7 +73,6 @@ export async function setupVault(secret) {
 }
 
 export async function unlockVault(secret) {
-  assertCrypto();
   await waitIfThrottled();
   const meta = await getVaultMeta();
   if (!meta?.salt || !meta?.verifier) {
@@ -131,12 +116,7 @@ export async function changePasscode(currentSecret, nextSecret) {
   const newKey = await deriveKey(nextSecret, salt, VAULT_KDF.iterations);
   await resealAllRecords(oldKey, newKey);
   const verifier = await encryptJson(newKey, { magic: VAULT_MAGIC });
-  await setVaultMeta({
-    v: 1,
-    salt: bytesToB64(salt),
-    verifier,
-    kdf: VAULT_KDF,
-  });
+  await setVaultMeta({ v: 1, salt: bytesToB64(salt), verifier, kdf: VAULT_KDF });
   setSessionKey(newKey);
   return true;
 }

@@ -140,11 +140,11 @@
     "searchPlaceholder": "Buscar notas, etiquetas, categoría, valores…",
     "anyTag": "Cualquier etiqueta",
     "range": {
-      "all": "Todo el tiempo",
       "7": "Últimos 7 días",
       "30": "Últimos 30 días",
       "90": "Últimos 90 días",
-      "365": "Último año"
+      "365": "Último año",
+      "all": "Todo el tiempo"
     },
     "cols": {
       "when": "Cuándo",
@@ -172,7 +172,8 @@
     "unsupported": "Este navegador no admite notificaciones.",
     "denied": "Las notificaciones están bloqueadas. Actívalas en la configuración del navegador para recibir recordatorios.",
     "prompt": "Activa las notificaciones del navegador para recibir avisos a las horas programadas.",
-    "footer": "Los recordatorios se activan mientras la app está abierta. Instálala como PWA (Añadir a pantalla de inicio) para una mejor experiencia en móvil."
+    "footer": "Los recordatorios se activan mientras la app está abierta. Instálala como PWA (Añadir a pantalla de inicio) para una mejor experiencia en móvil.",
+    "footerNative": "Los recordatorios los entrega tu teléfono incluso con la app cerrada."
   },
   "backup": {
     "heading": "Copia automática",

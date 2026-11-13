@@ -140,11 +140,11 @@
     "searchPlaceholder": "Rechercher notes, étiquettes, catégorie, valeurs…",
     "anyTag": "Toutes les étiquettes",
     "range": {
-      "all": "Tout l'historique",
       "7": "7 derniers jours",
       "30": "30 derniers jours",
       "90": "90 derniers jours",
-      "365": "Année écoulée"
+      "365": "Année écoulée",
+      "all": "Tout l'historique"
     },
     "cols": {
       "when": "Quand",
@@ -172,7 +172,8 @@
     "unsupported": "Les notifications ne sont pas prises en charge par ce navigateur.",
     "denied": "Les notifications sont bloquées. Activez-les dans les réglages du navigateur.",
     "prompt": "Activez les notifications du navigateur pour être averti aux heures prévues.",
-    "footer": "Les rappels se déclenchent quand l'app est ouverte. Installez-la comme PWA pour une meilleure expérience mobile."
+    "footer": "Les rappels se déclenchent quand l'app est ouverte. Installez-la comme PWA pour une meilleure expérience mobile.",
+    "footerNative": "Les rappels sont envoyés par votre téléphone même lorsque l'application est fermée."
   },
   "backup": {
     "heading": "Sauvegarde automatique",

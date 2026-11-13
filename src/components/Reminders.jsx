@@ -1,110 +1,86 @@
 import { useEffect, useState } from "react";
+import { Switch, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { currentPermission, ensureNotificationPermission } from "../lib/notifications.js";
+import { ensureNotificationPermission, getPermissionState, SUPPORTS_BACKGROUND } from "../lib/notifications";
+import { useTheme } from "../theme";
+import { Button, Card, DateTimeField, Field, Input, Notice, Panel, T, useResponsive } from "../ui";
+import { dateFromTimeString, timeStringFromDate } from "../ui/dateFormat";
 
 export default function Reminders({ reminders, onAdd, onToggle, onRemove }) {
   const { t } = useTranslation();
-  const [time, setTime] = useState("08:00");
+  const { colors } = useTheme();
+  const { twoColumns } = useResponsive();
+  const [time, setTime] = useState(() => dateFromTimeString("08:00"));
   const [label, setLabel] = useState("");
-  const [perm, setPerm] = useState(currentPermission());
+  const [perm, setPerm] = useState("default");
 
   useEffect(() => {
-    const iv = setInterval(() => setPerm(currentPermission()), 2000);
-    return () => clearInterval(iv);
+    let alive = true;
+    const refresh = () => getPermissionState().then((p) => alive && setPerm(p)).catch(() => {});
+    refresh();
+    const iv = setInterval(refresh, 4000);
+    return () => { alive = false; clearInterval(iv); };
   }, []);
 
-  const handleEnable = async () => {
-    const p = await ensureNotificationPermission();
-    setPerm(p);
-  };
+  const handleEnable = async () => setPerm(await ensureNotificationPermission());
 
-  const submit = (e) => {
-    e.preventDefault();
+  const submit = () => {
     if (!time) return;
-    onAdd({ time, label: label.trim() });
+    onAdd({ time: timeStringFromDate(time), label: label.trim() });
     setLabel("");
   };
 
   return (
-    <section className="card">
-      <h2>{t("reminders.heading")}</h2>
-
+    <Card title={t("reminders.heading")}>
       {perm !== "granted" && (
-        <div className="notice">
-          <div>
-            {perm === "unsupported"
-              ? t("reminders.unsupported")
-              : perm === "denied"
-              ? t("reminders.denied")
-              : t("reminders.prompt")}
-          </div>
+        <Notice>
+          <T variant="small" color={colors.muted}>
+            {perm === "unsupported" ? t("reminders.unsupported") : perm === "denied" ? t("reminders.denied") : t("reminders.prompt")}
+          </T>
           {perm !== "unsupported" && perm !== "denied" && (
-            <button type="button" onClick={handleEnable} style={{ marginTop: 8 }}>
-              {t("reminders.enableBtn")}
-            </button>
+            <Button title={t("reminders.enableBtn")} onPress={handleEnable} style={{ marginTop: 8 }} />
           )}
-        </div>
+        </Notice>
       )}
 
-      <form onSubmit={submit} className="reminder-form">
-        <div className="row">
-          <div>
-            <label htmlFor="reminderTime">{t("reminders.time")}</label>
-            <input
-              id="reminderTime"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="reminderLabel">{t("reminders.labelOptional")}</label>
-            <input
-              id="reminderLabel"
-              type="text"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder={t("reminders.labelPlaceholder")}
-            />
-          </div>
-        </div>
-        <div className="actions">
-          <button type="submit">{t("reminders.addBtn")}</button>
-        </div>
-      </form>
+      <View style={{ flexDirection: twoColumns ? "row" : "column", gap: 10, marginBottom: 10 }}>
+        <Field label={t("reminders.time")} style={{ flex: 1 }}>
+          <DateTimeField mode="time" value={time} onChange={setTime} accessibilityLabel={t("reminders.time")} />
+        </Field>
+        <Field label={t("reminders.labelOptional")} style={{ flex: 1 }}>
+          <Input value={label} onChangeText={setLabel} placeholder={t("reminders.labelPlaceholder")} onSubmit={submit} />
+        </Field>
+      </View>
+      <Button title={t("reminders.addBtn")} onPress={submit} />
 
       {reminders.length === 0 ? (
-        <div className="empty" style={{ padding: "20px 0" }}>
-          {t("reminders.empty")}
-        </div>
+        <T variant="muted" style={{ textAlign: "center", paddingVertical: 20, fontSize: 14 }}>{t("reminders.empty")}</T>
       ) : (
-        <ul className="reminder-list">
+        <View style={{ gap: 8, marginTop: 12 }}>
           {reminders
             .slice()
             .sort((a, b) => a.time.localeCompare(b.time))
             .map((r) => (
-              <li key={r.id} className={r.enabled ? "" : "off"}>
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={r.enabled}
-                    onChange={() => onToggle(r.id)}
-                  />
-                  <span className="slider" />
-                </label>
-                <div className="reminder-info">
-                  <div className="time">{r.time}</div>
-                  {r.label && <div className="label">{r.label}</div>}
-                </div>
-                <button className="row-btn" onClick={() => onRemove(r.id)}>
-                  {t("actions.delete")}
-                </button>
-              </li>
+              <Panel key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: r.enabled ? 1 : 0.55, paddingVertical: 8 }}>
+                <Switch
+                  value={!!r.enabled}
+                  onValueChange={() => onToggle(r.id)}
+                  trackColor={{ true: colors.accent, false: colors.border }}
+                  thumbColor="#ffffff"
+                  accessibilityLabel={r.label || r.time}
+                />
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontWeight: "700" }}>{r.time}</T>
+                  {r.label ? <T variant="hint">{r.label}</T> : null}
+                </View>
+                <Button variant="row" title={t("actions.delete")} onPress={() => onRemove(r.id)} />
+              </Panel>
             ))}
-        </ul>
+        </View>
       )}
-      <div className="footer-note">{t("reminders.footer")}</div>
-    </section>
+      <T variant="hint" style={{ marginTop: 8 }}>
+        {SUPPORTS_BACKGROUND ? t("reminders.footerNative") : t("reminders.footer")}
+      </T>
+    </Card>
   );
 }

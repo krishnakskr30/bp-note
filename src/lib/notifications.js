@@ -1,11 +1,6 @@
-// Reminder scheduling.
-//
-// - On native (Capacitor iOS/Android): schedules real background notifications
-//   via @capacitor/local-notifications. Fires even when the app is closed.
-// - On web: uses the Notification API + minute-polling scheduler while the tab
-//   is open, with catch-up for missed times.
-
-import { isNative } from "./platform.js";
+// Reminders on the web: Notification API + a 30-second scheduler while the
+// tab is open, with catch-up for missed times. iOS/Android use
+// notifications.native.js (real OS notifications).
 
 const FIRED_KEY = "bp-note:remindersFired";
 
@@ -16,112 +11,22 @@ function saveFired(map) {
   try { localStorage.setItem(FIRED_KEY, JSON.stringify(map)); } catch {}
 }
 
-// ---------- Permission ----------
+export const SUPPORTS_BACKGROUND = false;
+
+export async function getPermissionState() {
+  if (typeof Notification === "undefined") return "unsupported";
+  return Notification.permission; // "granted" | "denied" | "default"
+}
 
 export async function ensureNotificationPermission() {
-  if (isNative()) {
-    try {
-      const { LocalNotifications } = await import("@capacitor/local-notifications");
-      const res = await LocalNotifications.requestPermissions();
-      return res.display === "granted" ? "granted" : res.display;
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.warn("Native notification permission failed:", e);
-      return "denied";
-    }
-  }
   if (typeof Notification === "undefined") return "unsupported";
   if (Notification.permission === "granted") return "granted";
   if (Notification.permission === "denied") return "denied";
   try { return await Notification.requestPermission(); } catch { return "denied"; }
 }
 
-export function currentPermission() {
-  if (isNative()) return "granted"; // will be corrected on first ensureNotificationPermission()
-  if (typeof Notification === "undefined") return "unsupported";
-  return Notification.permission;
-}
-
-// ---------- Native scheduling (persistent) ----------
-//
-// LocalNotifications uses integer IDs. We hash our reminder + profile IDs to
-// stable numbers per (profile, reminder) pair.
-
-function hashInt(str) {
-  let h = 5381;
-  for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
-  // Ensure a small positive integer (Android has 31-bit int IDs).
-  return Math.abs(h) % 2_000_000_000;
-}
-
-/**
- * Sync a set of reminders to native. Cancels previously-scheduled ones for
- * this (profile, reminder-id) pair before rescheduling.
- * @param {string} profileId
- * @param {string} profileName
- * @param {Array<{id:string, time:string, label?:string, enabled:boolean}>} reminders
- */
-export async function syncNativeReminders(profileId, profileName, reminders) {
-  if (!isNative()) return;
-  try {
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
-
-    // Cancel every id that could be ours for this profile (safe superset).
-    const idsToClear = reminders.map((r) => ({ id: hashInt(`${profileId}::${r.id}`) }));
-    if (idsToClear.length) {
-      try { await LocalNotifications.cancel({ notifications: idsToClear }); } catch {}
-    }
-
-    const enabled = reminders.filter((r) => r.enabled && /^\d\d:\d\d$/.test(r.time || ""));
-    if (enabled.length === 0) return;
-
-    const notifications = enabled.map((r) => {
-      const [h, m] = r.time.split(":").map((x) => parseInt(x, 10));
-      return {
-        id: hashInt(`${profileId}::${r.id}`),
-        title: `BP reminder — ${profileName}`,
-        body: r.label || `Time to log a reading (${r.time}).`,
-        schedule: {
-          on: { hour: h, minute: m },
-          allowWhileIdle: true,
-          repeats: true,
-        },
-        smallIcon: "ic_stat_icon",
-        channelId: "bp-note-reminders",
-      };
-    });
-
-    // Ensure channel exists on Android.
-    try {
-      await LocalNotifications.createChannel({
-        id: "bp-note-reminders",
-        name: "BP reminders",
-        description: "Scheduled reminders to log a reading",
-        importance: 4,
-        visibility: 1,
-      });
-    } catch {}
-
-    await LocalNotifications.schedule({ notifications });
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.warn("Failed to sync native reminders:", e);
-  }
-}
-
-/** Cancel *all* previously scheduled native notifications for this app. */
-export async function cancelAllNativeReminders() {
-  if (!isNative()) return;
-  try {
-    const { LocalNotifications } = await import("@capacitor/local-notifications");
-    const pending = await LocalNotifications.getPending();
-    if (pending.notifications?.length) {
-      await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-    }
-  } catch {}
-}
-
-// ---------- Web scheduling (while tab is open + catch-up) ----------
+export async function syncNativeReminders() {}
+export async function cancelAllNativeReminders() {}
 
 function todayKey(profileId, reminderId, date = new Date()) {
   const y = date.getFullYear();
@@ -145,9 +50,6 @@ function fireWebNotification(title, body) {
 }
 
 export function startReminderScheduler(getState) {
-  // On native, notifications are handled by the OS; this becomes a no-op.
-  if (isNative()) return () => {};
-
   let stopped = false;
   const fired = loadFired();
 

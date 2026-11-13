@@ -1,4 +1,4 @@
-/** In-memory AES key. Never written to disk. */
+/** In-memory AES key handle. Never written to disk. */
 
 let sessionKey = null;
 

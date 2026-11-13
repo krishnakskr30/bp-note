@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { getString, setString } from "../lib/kv";
 
 import en from "./locales/en.json";
 import es from "./locales/es.json";
@@ -24,20 +25,11 @@ export function resolveLanguage(code) {
   return LANGUAGES.find((l) => l.code === base)?.code || "en";
 }
 
-function detectInitial() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && LANGUAGES.find((l) => l.code === saved)) return saved;
-  } catch {}
-  // Same default in every browser. OS language differs (en-US vs te-IN vs hi-IN)
-  // and was making the first visit look like a different app.
-  return "en";
-}
-
+// Same default everywhere ("en"); the saved choice is applied once storage loads.
 i18n
   .use(initReactI18next)
   .init({
-    lng: detectInitial(),
+    lng: "en",
     fallbackLng: "en",
     interpolation: { escapeValue: false },
     resources: {
@@ -50,18 +42,22 @@ i18n
     },
   });
 
+/** Apply the persisted language choice. Safe to call more than once. */
+export async function loadSavedLanguage() {
+  try {
+    const saved = await getString(STORAGE_KEY);
+    if (saved && LANGUAGES.find((l) => l.code === saved) && saved !== i18n.language) {
+      await i18n.changeLanguage(saved);
+    }
+  } catch {}
+  return i18n.language;
+}
+
 export function setLanguage(code) {
   if (!LANGUAGES.find((l) => l.code === code)) return;
   i18n.changeLanguage(code);
-  try { localStorage.setItem(STORAGE_KEY, code); } catch {}
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = code;
-  }
-}
-
-// Keep <html lang> in sync on load.
-if (typeof document !== "undefined") {
-  document.documentElement.lang = i18n.language;
+  setString(STORAGE_KEY, code).catch(() => {});
+  if (typeof document !== "undefined") document.documentElement.lang = code;
 }
 
 export default i18n;

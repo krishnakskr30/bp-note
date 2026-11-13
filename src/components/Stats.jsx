@@ -1,23 +1,27 @@
 import { useMemo } from "react";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { avg, avgFloat } from "../lib/bp.js";
 import { convertWeight } from "../lib/metrics.js";
+import { useTheme } from "../theme";
+import { T, useResponsive } from "../ui";
 
 export default function Stats({ readings, days = 30, weightUnit = "kg" }) {
   const { t } = useTranslation();
+  const { colors, borderWidth } = useTheme();
+  const { narrow } = useResponsive();
+
   const stats = useMemo(() => {
     const cutoff = Date.now() - days * 86400000;
     const recent = readings.filter((r) => new Date(r.taken).getTime() >= cutoff);
-
-    const sys = recent.map((r) => r.metrics?.bp?.systolic).filter((v) => Number.isFinite(v));
-    const dia = recent.map((r) => r.metrics?.bp?.diastolic).filter((v) => Number.isFinite(v));
-    const pulses = recent.map((r) => r.metrics?.pulse).filter((v) => Number.isFinite(v));
-    const spo2 = recent.map((r) => r.metrics?.spo2).filter((v) => Number.isFinite(v));
+    const sys = recent.map((r) => r.metrics?.bp?.systolic).filter(Number.isFinite);
+    const dia = recent.map((r) => r.metrics?.bp?.diastolic).filter(Number.isFinite);
+    const pulses = recent.map((r) => r.metrics?.pulse).filter(Number.isFinite);
+    const spo2 = recent.map((r) => r.metrics?.spo2).filter(Number.isFinite);
     const weights = recent
       .map((r) => r.metrics?.weight)
       .filter(Boolean)
       .map((w) => convertWeight(w.value, w.unit, weightUnit));
-
     return {
       count: recent.length,
       bp: sys.length && dia.length ? `${avg(sys)}/${avg(dia)}` : null,
@@ -36,13 +40,25 @@ export default function Stats({ readings, days = 30, weightUnit = "kg" }) {
   ];
 
   return (
-    <div className="stats">
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
       {tiles.map((tile) => (
-        <div key={tile.k} className="stat">
-          <div className="k">{tile.k}</div>
-          <div className="v">{tile.v}</div>
-        </div>
+        <View
+          key={tile.k}
+          style={{
+            flexGrow: 1,
+            flexBasis: narrow ? "45%" : 120,
+            backgroundColor: colors.panel2,
+            borderColor: colors.border,
+            borderWidth,
+            borderRadius: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+          }}
+        >
+          <T variant="hint" style={{ textTransform: "uppercase", letterSpacing: 0.5, fontSize: 11 }}>{tile.k}</T>
+          <T style={{ fontSize: 18, lineHeight: 24, fontWeight: "700", marginTop: 2 }}>{tile.v}</T>
+        </View>
       ))}
-    </div>
+    </View>
   );
 }

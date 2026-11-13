@@ -1,28 +1,23 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getThemePref, setTheme } from "../lib/theme.js";
+import { useTheme } from "../theme";
+import { Field, Select } from "../ui";
 
 export default function ThemePicker() {
   const { t } = useTranslation();
-  const [pref, setPref] = useState(getThemePref);
-
+  const { pref, setPref } = useTheme();
   return (
-    <div className="pref-row">
-      <label htmlFor="theme">{t("settings.theme")}</label>
-      <select
-        id="theme"
+    <Field label={t("settings.theme")} inline>
+      <Select
         value={pref}
-        onChange={(e) => {
-          setTheme(e.target.value);
-          setPref(e.target.value);
-        }}
-        style={{ width: "auto" }}
-      >
-        <option value="dark">{t("settings.themeDark")}</option>
-        <option value="light">{t("settings.themeLight")}</option>
-        <option value="contrast">{t("settings.themeContrast")}</option>
-        <option value="auto">{t("settings.themeAuto")}</option>
-      </select>
-    </div>
+        onChange={setPref}
+        options={[
+          { value: "dark", label: t("settings.themeDark") },
+          { value: "light", label: t("settings.themeLight") },
+          { value: "contrast", label: t("settings.themeContrast") },
+          { value: "auto", label: t("settings.themeAuto") },
+        ]}
+        accessibilityLabel={t("settings.theme")}
+      />
+    </Field>
   );
 }

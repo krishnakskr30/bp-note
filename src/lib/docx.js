@@ -1,20 +1,14 @@
-// Word (.docx) export via `docx` library. Dynamically imported.
-import {
-  computeSummary,
-  dataUrlToUint8Array,
-  filterByDays,
-  readingRow,
-  TABLE_HEADERS,
-} from "./report.js";
+// Word (.docx) export via the `docx` library. Returns bytes.
+import { computeSummary, filterByDays, readingRow, TABLE_HEADERS } from "./report.js";
+import { b64ToBytes } from "./crypto.js";
 
 /**
- * Export a Word report.
  * @param {object} args
  * @param {string} args.profileName
  * @param {Array}  args.readings
  * @param {number|null} args.days
  * @param {string} args.weightUnit
- * @param {string|null} args.chartDataUrl
+ * @param {Uint8Array|null} args.chartPng   optional PNG bytes of the trend chart
  * @param {string} args.chartMetricLabel
  */
 export async function buildDocx({
@@ -22,26 +16,15 @@ export async function buildDocx({
   readings,
   days,
   weightUnit = "kg",
-  chartDataUrl,
+  chartPng = null,
   chartMetricLabel = "Trend",
 }) {
   if (!readings || readings.length === 0) return null;
 
   const docx = await import("docx");
   const {
-    AlignmentType,
-    BorderStyle,
-    Document,
-    HeadingLevel,
-    ImageRun,
-    Packer,
-    Paragraph,
-    Table,
-    TableCell,
-    TableRow,
-    TextRun,
-    WidthType,
-    ShadingType,
+    AlignmentType, BorderStyle, Document, HeadingLevel, ImageRun, Packer, Paragraph,
+    Table, TableCell, TableRow, TextRun, WidthType, ShadingType,
   } = docx;
 
   const inRange = filterByDays(readings, days);
@@ -54,40 +37,26 @@ export async function buildDocx({
     left:   { style: BorderStyle.SINGLE, size: 4, color: borderColor },
     right:  { style: BorderStyle.SINGLE, size: 4, color: borderColor },
   };
-
   const headerShading = { type: ShadingType.CLEAR, color: "auto", fill: "4F6BFF" };
   const altShading    = { type: ShadingType.CLEAR, color: "auto", fill: "F6F7FB" };
 
   const p = (text, opts = {}) =>
-    new Paragraph({
-      spacing: { after: 100 },
-      children: [new TextRun({ text: String(text ?? ""), ...opts })],
-    });
+    new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: String(text ?? ""), ...opts })] });
 
   const headerCell = (text) =>
     new TableCell({
       shading: headerShading,
       borders,
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.LEFT,
-          children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 20 })],
-        }),
-      ],
+      children: [new Paragraph({ alignment: AlignmentType.LEFT, children: [new TextRun({ text, bold: true, color: "FFFFFF", size: 20 })] })],
     });
 
   const dataCell = (text, shade = null) =>
     new TableCell({
       shading: shade || undefined,
       borders,
-      children: [
-        new Paragraph({
-          children: [new TextRun({ text: String(text ?? ""), size: 18 })],
-        }),
-      ],
+      children: [new Paragraph({ children: [new TextRun({ text: String(text ?? ""), size: 18 })] })],
     });
 
-  // ---- Title ----
   const children = [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -100,14 +69,8 @@ export async function buildDocx({
     p(`Total readings: ${inRange.length}`),
   ];
 
-  // ---- Summary table ----
   const summaryLabels = ["Avg BP", "Avg Pulse", "Avg SpO₂", `Avg Wt. (${weightUnit})`];
-  const summaryValues = [
-    summary.bp ?? "—",
-    summary.pulse ?? "—",
-    summary.spo2 ?? "—",
-    summary.weight ?? "—",
-  ];
+  const summaryValues = [summary.bp ?? "—", summary.pulse ?? "—", summary.spo2 ?? "—", summary.weight ?? "—"];
   const summaryTable = new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
@@ -115,38 +78,24 @@ export async function buildDocx({
       new TableRow({ children: summaryValues.map((v) => dataCell(v)) }),
     ],
   });
-
   children.push(
-    new Paragraph({
-      spacing: { before: 200, after: 100 },
-      children: [new TextRun({ text: "Summary", bold: true, size: 24 })],
-    }),
+    new Paragraph({ spacing: { before: 200, after: 100 }, children: [new TextRun({ text: "Summary", bold: true, size: 24 })] }),
     summaryTable
   );
 
-  // ---- Chart image ----
-  if (chartDataUrl) {
-    const bytes = dataUrlToUint8Array(chartDataUrl);
-    if (bytes) {
-      children.push(
-        new Paragraph({
-          spacing: { before: 300, after: 100 },
-          children: [new TextRun({ text: `Trend: ${chartMetricLabel}`, bold: true, size: 24 })],
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [
-            new ImageRun({
-              data: bytes,
-              transformation: { width: 560, height: 260 },
-            }),
-          ],
-        })
-      );
-    }
+  if (chartPng && chartPng.length) {
+    children.push(
+      new Paragraph({
+        spacing: { before: 300, after: 100 },
+        children: [new TextRun({ text: `Trend: ${chartMetricLabel}`, bold: true, size: 24 })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new ImageRun({ type: "png", data: chartPng, transformation: { width: 560, height: 260 } })],
+      })
+    );
   }
 
-  // ---- Readings table ----
   const readingsRows = [...inRange]
     .sort((a, b) => new Date(b.taken) - new Date(a.taken))
     .map((r, idx) => {
@@ -160,47 +109,24 @@ export async function buildDocx({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [new TableRow({ tableHeader: true, children: TABLE_HEADERS.map(headerCell) }), ...readingsRows],
   });
-
   children.push(
-    new Paragraph({
-      spacing: { before: 300, after: 100 },
-      children: [new TextRun({ text: "Readings", bold: true, size: 24 })],
-    }),
+    new Paragraph({ spacing: { before: 300, after: 100 }, children: [new TextRun({ text: "Readings", bold: true, size: 24 })] }),
     readingsTable
   );
 
   const doc = new Document({
     creator: "BP Note",
     title: "Health Report",
-    styles: {
-      default: {
-        document: {
-          run: { font: "Calibri" },
-        },
-      },
-    },
+    styles: { default: { document: { run: { font: "Calibri" } } } },
     sections: [{ children }],
   });
 
-  const blob = await Packer.toBlob(doc);
+  const b64 = await Packer.toBase64String(doc);
   const stamp = new Date().toISOString().slice(0, 10);
   const safeName = profileName.replace(/[^a-z0-9-_]+/gi, "_").toLowerCase();
   return {
-    blob,
+    bytes: b64ToBytes(b64),
     filename: `health-report-${safeName}-${stamp}.docx`,
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   };
-}
-
-export async function exportDocx(args) {
-  const built = await buildDocx(args);
-  if (!built) { alert("Nothing to export yet."); return; }
-  const url = URL.createObjectURL(built.blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = built.filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
