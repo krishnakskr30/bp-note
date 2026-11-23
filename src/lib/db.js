@@ -12,7 +12,7 @@
 // migrated from the previous web app (see legacyMigration.js) is used as-is.
 
 import * as kv from "./kv";
-import { uid } from "./bp.js";
+import { PROFILE_COLORS, uid } from "./bp.js";
 import { decryptJson, encryptJson } from "./crypto.js";
 import { getSessionKey, peekSessionKey } from "./session.js";
 import { readLegacyData } from "./legacyMigration";
@@ -30,7 +30,7 @@ const META_KEY_MIGRATED = "migratedFromLocalStorage";
 const META_KEY_BACKUP = "backup";
 const META_KEY_VAULT = "vault";
 
-export const PROFILE_COLORS = ["#4f6bff", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4"];
+export { PROFILE_COLORS };
 
 async function metaGet(key) {
   return kv.getJson(K.meta(key), undefined);

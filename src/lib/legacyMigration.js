@@ -8,8 +8,7 @@
 // The native counterpart (legacyMigration.native.js) is a no-op.
 
 import { openDB, deleteDB } from "idb";
-import { uid } from "./bp.js";
-import { PROFILE_COLORS } from "./db.js";
+import { PROFILE_COLORS, uid } from "./bp.js";
 
 const OLD_DB = "bp-note";
 const STORES = ["profiles", "readings", "reminders", "preferences", "meta"];

@@ -1,6 +1,8 @@
 // General utilities. BP-specific categorization now lives in ./categories.js.
 export { categorizeBP as categorize } from "./categories.js";
 
+export const PROFILE_COLORS = ["#4f6bff", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4"];
+
 export function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
