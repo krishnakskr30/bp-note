@@ -73,7 +73,8 @@
     "themeLight": "Hell",
     "themeContrast": "Hoher Kontrast",
     "themeAuto": "Automatisch",
-    "weightUnit": "Gewichtseinheit"
+    "weightUnit": "Gewichtseinheit",
+    "preferences": "Einstellungen"
   },
   "summary": {
     "heading": "Zusammenfassung (letzte 30 Tage)",
@@ -133,7 +134,11 @@
       "sitting": "Sitzend",
       "standing": "Stehend",
       "lying": "Liegend"
-    }
+    },
+    "saved": "Messung gespeichert",
+    "fixErrors": "Bitte korrigieren Sie die markierten Felder.",
+    "topNumber": "Oberer Wert",
+    "bottomNumber": "Unterer Wert"
   },
   "table": {
     "heading": "Alle Messungen",
@@ -159,7 +164,10 @@
     },
     "empty": "Keine passenden Messungen. Neue hinzufügen oder Filter löschen.",
     "confirmDeleteRow": "Diese Messung löschen?",
-    "confirmDeleteAll": "ALLE {{count}} Messungen für „{{profile}}“ löschen? Kann nicht rückgängig gemacht werden."
+    "confirmDeleteAll": "ALLE {{count}} Messungen für „{{profile}}“ löschen? Kann nicht rückgängig gemacht werden.",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "deleteReading": "Messung vom {{when}} löschen"
   },
   "reminders": {
     "heading": "Erinnerungen",
@@ -266,5 +274,27 @@
       "exists": "Ein Code ist bereits gesetzt. Entsperren Sie stattdessen.",
       "missing": "Es ist noch kein Code gesetzt."
     }
+  },
+  "validation": {
+    "required": "Pflichtfeld",
+    "number": "Bitte eine Zahl eingeben",
+    "range": "Bitte einen Wert zwischen {{min}} und {{max}} eingeben",
+    "sysAboveDia": "Der obere Wert (systolisch) sollte höher sein als der untere (diastolisch)."
+  },
+  "home": {
+    "latest": "Letzte Messung",
+    "logCta": "Messung erfassen",
+    "emptyTitle": "Noch keine Messungen",
+    "emptyBody": "Messen Sie Ihren Blutdruck und tippen Sie dann unten auf die Schaltfläche, um ihn zu speichern. Hier erscheinen Ihre Durchschnittswerte und Trends.",
+    "viewAll": "Alle Messungen ansehen",
+    "disclaimer": "Nur allgemeine Hinweise, keine ärztliche Beratung."
+  },
+  "advice": {
+    "Low": "Niedriger als üblich. Wenn Ihnen schwindelig ist oder Sie sich schwach fühlen, sprechen Sie mit Ihrer Ärztin oder Ihrem Arzt.",
+    "Normal": "Im gesunden Bereich. Weiter so.",
+    "Elevated": "Etwas über dem Normalwert. Gesunde Gewohnheiten können helfen, ihn zu senken.",
+    "Stage1": "Erhöht (Stufe 1). Messen Sie weiter und sprechen Sie es bei Ihrer Ärztin oder Ihrem Arzt an.",
+    "Stage2": "Erhöht (Stufe 2). Bitte besprechen Sie diese Werte mit Ihrer Ärztin oder Ihrem Arzt.",
+    "Crisis": "Sehr hoch. Bei Brustschmerzen, Atemnot oder Sehstörungen rufen Sie jetzt den Notruf. Andernfalls 5 Minuten ausruhen und erneut messen."
   }
 }

@@ -6,7 +6,7 @@ import { buildChartSeries, xTicks, yTicks } from "../lib/chartData.js";
 import { useTheme } from "../theme";
 import { Chip, T, useResponsive } from "../ui";
 
-const PAD = { l: 40, r: 12, t: 12, b: 28 };
+const PAD = { l: 40, r: 12, t: 28, b: 28 };
 
 /**
  * Time-series trend chart (SVG, identical on web/iOS/Android).
@@ -87,13 +87,13 @@ const TrendChart = forwardRef(function TrendChart(
               {geom.ticks.map((tv) => (
                 <G key={`y${tv}`}>
                   <Line x1={PAD.l} x2={width - PAD.r} y1={geom.sy(tv)} y2={geom.sy(tv)} stroke={colors.border} strokeWidth={1} />
-                  <SvgText x={PAD.l - 6} y={geom.sy(tv) + 3} fontSize={10} fill={colors.muted} textAnchor="end">{String(tv)}</SvgText>
+                  <SvgText x={PAD.l - 6} y={geom.sy(tv) + 3} fontSize={12} fill={colors.muted} textAnchor="end">{String(tv)}</SvgText>
                 </G>
               ))}
               {geom.xt.map((tk, i) => {
                 const anchor = i === 0 ? "start" : i === geom.xt.length - 1 ? "end" : "middle";
                 return (
-                  <SvgText key={`x${i}`} x={geom.sx(tk.x)} y={height - 8} fontSize={10} fill={colors.muted} textAnchor={anchor}>
+                  <SvgText key={`x${i}`} x={geom.sx(tk.x)} y={height - 8} fontSize={12} fill={colors.muted} textAnchor={anchor}>
                     {tk.label}
                   </SvgText>
                 );
@@ -121,8 +121,8 @@ const TrendChart = forwardRef(function TrendChart(
               <G>
                 {chart.series.map((s, i) => (
                   <G key={`lg${s.id}`}>
-                    <Rect x={PAD.l + i * 110} y={0} width={12} height={4} rx={2} fill={s.color} />
-                    <SvgText x={PAD.l + i * 110 + 16} y={5} fontSize={10} fill={colors.muted}>{s.label}</SvgText>
+                    <Rect x={PAD.l + i * 110} y={6} width={12} height={4} rx={2} fill={s.color} />
+                    <SvgText x={PAD.l + i * 110 + 16} y={12} fontSize={12} fill={colors.muted}>{s.label}</SvgText>
                   </G>
                 ))}
               </G>

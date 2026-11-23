@@ -78,3 +78,22 @@ test("age is computed from birth date", () => {
   assert.equal(ageFromBirthDate("1990-06-15", new Date(2026, 5, 15)), 36);
   assert.equal(ageFromBirthDate("not-a-date"), null);
 });
+
+test("reading validation accepts good input and flags bad fields inline", async () => {
+  const { validateReading } = await import("../src/lib/validation.js");
+  const base = { useBp: true, useSpo2: false, useWeight: false, systolic: "", diastolic: "", pulse: "", spo2: "", weight: "", weightUnit: "kg" };
+
+  const ok = validateReading({ ...base, systolic: "128", diastolic: "82", pulse: "70" });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.metrics, { bp: { systolic: 128, diastolic: 82 }, pulse: 70 });
+
+  assert.equal(validateReading(base).formError.key, "form.atLeastOne");
+  assert.equal(validateReading({ ...base, systolic: "120" }).errors.diastolic.key, "validation.required");
+  assert.equal(validateReading({ ...base, systolic: "400", diastolic: "80" }).errors.systolic.key, "validation.range");
+  assert.equal(validateReading({ ...base, systolic: "80", diastolic: "120" }).errors.diastolic.key, "validation.sysAboveDia");
+  assert.equal(validateReading({ ...base, systolic: "12a", diastolic: "80" }).errors.systolic.key, "validation.number");
+
+  const w = validateReading({ ...base, useBp: false, useWeight: true, weight: "72,5" });
+  assert.deepEqual(w.metrics, { weight: { value: 72.5, unit: "kg" } });
+  assert.equal(validateReading({ ...base, useBp: false, useSpo2: true, spo2: "101" }).errors.spo2.params.max, 100);
+});

@@ -5,35 +5,45 @@ import { getString, setString } from "../lib/kv";
 export const THEME_PREFS = ["dark", "light", "contrast", "auto"];
 const STORAGE_KEY = "bp-note:theme";
 
+// Calm medical teal. Every text colour below is >= 4.5:1 on bg/panel/panel2,
+// and `control` (input/toggle outlines) is >= 3:1 on panel.
 export const PALETTES = {
   dark: {
-    bg: "#0f1220",
-    panel: "#171a2b",
-    panel2: "#1f2340",
-    text: "#e8ecff",
-    muted: "#9aa3c7",
-    accent: "#7c8cff",
-    accent2: "#6ee7b7",
-    danger: "#ff6b81",
-    warn: "#ffb86b",
-    border: "#262a48",
-    onAccent: "#ffffff",
-    chipBg: "rgba(124, 140, 255, 0.15)",
+    bg: "#0a1315",
+    panel: "#111e22",
+    panel2: "#182a2f",
+    text: "#e4f0f1",
+    muted: "#9bb2b7",
+    accent: "#2dd4bf",
+    accent2: "#34d399",
+    danger: "#f87171",
+    warn: "#fbbf24",
+    border: "#263d43",
+    control: "#5e7d84",
+    series2: "#a5b4fc",
+    onAccent: "#04201e",
+    onDanger: "#2a0707",
+    chipBg: "rgba(45, 212, 191, 0.14)",
+    tint: { ok: "rgba(52, 211, 153, .14)", warn: "rgba(251, 191, 36, .14)", danger: "rgba(248, 113, 113, .16)", info: "rgba(45, 212, 191, .14)" },
     statusBar: "light",
   },
   light: {
-    bg: "#f6f7fb",
+    bg: "#f3f7f7",
     panel: "#ffffff",
-    panel2: "#f0f2fa",
-    text: "#1a1d33",
-    muted: "#5b6489",
-    accent: "#4f6bff",
-    accent2: "#10b981",
-    danger: "#e11d48",
-    warn: "#d97706",
-    border: "#e3e6f2",
+    panel2: "#ebf2f3",
+    text: "#102a30",
+    muted: "#4b6168",
+    accent: "#0e7490",
+    accent2: "#047857",
+    danger: "#b91c1c",
+    warn: "#a14a06",
+    border: "#cfdde0",
+    control: "#6f888e",
+    series2: "#4338ca",
     onAccent: "#ffffff",
-    chipBg: "rgba(79, 107, 255, 0.12)",
+    onDanger: "#ffffff",
+    chipBg: "rgba(14, 116, 144, 0.10)",
+    tint: { ok: "rgba(4, 120, 87, .10)", warn: "rgba(161, 74, 6, .10)", danger: "rgba(185, 28, 28, .10)", info: "rgba(14, 116, 144, .10)" },
     statusBar: "dark",
   },
   contrast: {
@@ -47,8 +57,12 @@ export const PALETTES = {
     danger: "#ff4d4d",
     warn: "#ffd400",
     border: "#ffffff",
+    control: "#ffffff",
+    series2: "#ff8cff",
     onAccent: "#000000",
+    onDanger: "#000000",
     chipBg: "#000000",
+    tint: { ok: "#000000", warn: "#000000", danger: "#000000", info: "#000000" },
     statusBar: "light",
   },
 };
@@ -56,16 +70,16 @@ export const PALETTES = {
 /** Category pill colors (BP / SpO₂ classes) per palette. */
 export function categoryColors(colors, cls, contrast) {
   const base = {
-    "cat-normal": { bg: "rgba(16, 185, 129, .15)", fg: colors.accent2 },
-    "cat-elevated": { bg: "rgba(217, 119, 6, .18)", fg: colors.warn },
-    "cat-stage1": { bg: "rgba(217, 119, 6, .25)", fg: colors.warn },
-    "cat-stage2": { bg: "rgba(225, 29, 72, .18)", fg: colors.danger },
-    "cat-crisis": { bg: colors.danger, fg: "#ffffff" },
-    "cat-low": { bg: "rgba(124, 140, 255, .18)", fg: colors.accent },
+    "cat-normal": { bg: colors.tint.ok, fg: colors.accent2 },
+    "cat-elevated": { bg: colors.tint.warn, fg: colors.warn },
+    "cat-stage1": { bg: colors.tint.warn, fg: colors.warn },
+    "cat-stage2": { bg: colors.tint.danger, fg: colors.danger },
+    "cat-crisis": { bg: colors.danger, fg: colors.onDanger },
+    "cat-low": { bg: colors.tint.info, fg: colors.accent },
   };
   const c = base[cls] || base["cat-normal"];
   if (contrast) {
-    if (cls === "cat-crisis") return { bg: colors.danger, fg: "#000000", border: colors.danger };
+    if (cls === "cat-crisis") return { bg: colors.danger, fg: colors.onDanger, border: colors.danger };
     return { bg: "#000000", fg: c.fg, border: c.fg };
   }
   return { ...c, border: "transparent" };
@@ -75,7 +89,7 @@ const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
   const system = useColorScheme();
-  const [pref, setPrefState] = useState("dark");
+  const [pref, setPrefState] = useState("auto");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {

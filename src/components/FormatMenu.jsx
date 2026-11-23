@@ -8,7 +8,7 @@ const OPTIONS = [
   { id: "pdf",  label: "PDF",   sub: ".pdf"  },
 ];
 
-export default function FormatMenu({ label = "Export", busyLabel = "Working", onPick, disabled, variant = "primary" }) {
+export default function FormatMenu({ label = "Export", busyLabel = "Working", onPick, disabled, variant = "primary", icon }) {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
@@ -23,7 +23,8 @@ export default function FormatMenu({ label = "Export", busyLabel = "Working", on
     <>
       <Button
         variant={variant}
-        title={busyId ? `${busyLabel}…` : `${label} ▾`}
+        title={busyId ? `${busyLabel}…` : label}
+        icon={icon}
         onPress={() => setOpen(true)}
         disabled={disabled || !!busyId}
         loading={!!busyId}

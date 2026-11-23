@@ -73,7 +73,8 @@
     "themeLight": "Claro",
     "themeContrast": "Alto contraste",
     "themeAuto": "Automático",
-    "weightUnit": "Unidad de peso"
+    "weightUnit": "Unidad de peso",
+    "preferences": "Preferencias"
   },
   "summary": {
     "heading": "Resumen (últimos 30 días)",
@@ -133,7 +134,11 @@
       "sitting": "Sentado",
       "standing": "De pie",
       "lying": "Acostado"
-    }
+    },
+    "saved": "Lectura guardada",
+    "fixErrors": "Corrige los campos marcados.",
+    "topNumber": "Número superior",
+    "bottomNumber": "Número inferior"
   },
   "table": {
     "heading": "Todas las mediciones",
@@ -159,7 +164,10 @@
     },
     "empty": "Ninguna medición coincide. Añade una arriba o borra los filtros.",
     "confirmDeleteRow": "¿Eliminar esta medición?",
-    "confirmDeleteAll": "¿Eliminar TODAS las {{count}} mediciones de \"{{profile}}\"? Esta acción no se puede deshacer."
+    "confirmDeleteAll": "¿Eliminar TODAS las {{count}} mediciones de \"{{profile}}\"? Esta acción no se puede deshacer.",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "deleteReading": "Eliminar la lectura de {{when}}"
   },
   "reminders": {
     "heading": "Recordatorios",
@@ -266,5 +274,27 @@
       "exists": "Ya hay un código. Desbloquea en su lugar.",
       "missing": "Aún no hay un código."
     }
+  },
+  "validation": {
+    "required": "Obligatorio",
+    "number": "Introduce un número",
+    "range": "Introduce un valor entre {{min}} y {{max}}",
+    "sysAboveDia": "El número superior (sistólica) debe ser mayor que el inferior (diastólica)."
+  },
+  "home": {
+    "latest": "Última lectura",
+    "logCta": "Registrar una lectura",
+    "emptyTitle": "Aún no hay lecturas",
+    "emptyBody": "Mide tu presión arterial y pulsa el botón de abajo para registrarla. Aquí verás tus promedios y tendencias.",
+    "viewAll": "Ver todas las lecturas",
+    "disclaimer": "Solo orientación general, no es consejo médico."
+  },
+  "advice": {
+    "Low": "Más baja de lo habitual. Si te mareas o sientes que te desmayas, consulta a tu médico.",
+    "Normal": "En el rango saludable. ¡Sigue así!",
+    "Elevated": "Un poco por encima de lo normal. Los hábitos saludables pueden ayudar a bajarla.",
+    "Stage1": "Alta (etapa 1). Sigue registrando y coméntalo con tu médico.",
+    "Stage2": "Alta (etapa 2). Habla con tu médico sobre estas lecturas.",
+    "Crisis": "Muy alta. Si tienes dolor en el pecho, falta de aire o cambios en la visión, llama a emergencias ahora. Si no, descansa 5 minutos y vuelve a medir."
   }
 }

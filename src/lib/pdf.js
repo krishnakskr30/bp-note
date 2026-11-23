@@ -13,13 +13,13 @@ const C = {
   text: rgb(0.08, 0.08, 0.1),
   muted: rgb(0.42, 0.45, 0.55),
   line: rgb(0.86, 0.87, 0.9),
-  head: rgb(79 / 255, 107 / 255, 1),
+  head: rgb(14 / 255, 116 / 255, 144 / 255),
   headText: rgb(1, 1, 1),
-  alt: rgb(246 / 255, 247 / 255, 251 / 255),
+  alt: rgb(243 / 255, 247 / 255, 247 / 255),
   tile: rgb(0.96, 0.965, 0.985),
-  accent: rgb(79 / 255, 107 / 255, 1),
-  accent2: rgb(16 / 255, 185 / 255, 129 / 255),
-  warn: rgb(217 / 255, 119 / 255, 6 / 255),
+  accent: rgb(14 / 255, 116 / 255, 144 / 255),
+  accent2: rgb(4 / 255, 120 / 255, 87 / 255),
+  warn: rgb(161 / 255, 74 / 255, 6 / 255),
 };
 
 /** Standard PDF fonts are WinAnsi only: map what we can, replace the rest. */
@@ -173,7 +173,7 @@ export async function buildPdf({
   // ---- Chart ----
   const chart = buildChartSeries({
     readings, days, metric: chartMetric, weightUnit, t,
-    colors: { accent: "#4f6bff", accent2: "#10b981", warn: "#d97706" },
+    colors: { accent: "#0e7490", accent2: "#047857", series2: "#4338ca", warn: "#a14a06" },
   });
   if (chart.hasData) {
     text(`Trend: ${chartMetricLabel}`, { size: 12, font: fonts.bold });

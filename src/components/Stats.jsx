@@ -31,13 +31,14 @@ export default function Stats({ readings, days = 30, weightUnit = "kg" }) {
     };
   }, [readings, days, weightUnit]);
 
+  // Only show metrics the person actually records; a wall of "—" tiles reads as broken.
   const tiles = [
     { k: t("summary.readings"),  v: String(stats.count) },
     { k: t("summary.avgBp"),     v: stats.bp ?? "—" },
-    { k: t("summary.avgPulse"),  v: stats.pulse ?? "—" },
-    { k: t("summary.avgSpo2"),   v: stats.spo2 ?? "—" },
-    { k: t("summary.avgWeight"), v: stats.weight ?? "—" },
-  ];
+    stats.pulse && { k: t("summary.avgPulse"),  v: stats.pulse },
+    stats.spo2 && { k: t("summary.avgSpo2"),   v: stats.spo2 },
+    stats.weight && { k: t("summary.avgWeight"), v: stats.weight },
+  ].filter(Boolean);
 
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -50,13 +51,13 @@ export default function Stats({ readings, days = 30, weightUnit = "kg" }) {
             backgroundColor: colors.panel2,
             borderColor: colors.border,
             borderWidth,
-            borderRadius: 10,
-            paddingVertical: 10,
-            paddingHorizontal: 12,
+            borderRadius: 12,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
           }}
         >
-          <T variant="hint" style={{ textTransform: "uppercase", letterSpacing: 0.5, fontSize: 11 }}>{tile.k}</T>
-          <T style={{ fontSize: 18, lineHeight: 24, fontWeight: "700", marginTop: 2 }}>{tile.v}</T>
+          <T variant="hint">{tile.k}</T>
+          <T style={{ fontSize: 22, lineHeight: 28, fontWeight: "700", marginTop: 2, fontVariant: ["tabular-nums"] }}>{tile.v}</T>
         </View>
       ))}
     </View>

@@ -88,7 +88,7 @@ export default function Backup() {
 
   const line = (k, v) => (
     <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-      <T variant="hint" style={{ width: 100, textTransform: "uppercase", letterSpacing: 0.5, fontSize: 11 }}>{k}</T>
+      <T variant="hint" style={{ width: 110 }}>{k}</T>
       <T variant="small" style={{ flex: 1 }}>{v}</T>
     </View>
   );

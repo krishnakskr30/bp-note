@@ -62,10 +62,11 @@ export function DateTimeField({ mode = "datetime", value, onChange, maximumDate,
         style={({ pressed }) => [
           {
             backgroundColor: colors.panel2,
-            borderColor: colors.border,
+            borderColor: colors.control,
             borderWidth,
             borderRadius: 10,
             paddingVertical: 10,
+            minHeight: 48,
             paddingHorizontal: 12,
             opacity: pressed ? 0.8 : 1,
             justifyContent: "center",
@@ -73,7 +74,7 @@ export function DateTimeField({ mode = "datetime", value, onChange, maximumDate,
           style,
         ]}
       >
-        <Text style={{ color: colors.text, fontSize: 15 }}>{formatDateTime(current, mode)}</Text>
+        <Text style={{ color: colors.text, fontSize: 16 }}>{formatDateTime(current, mode)}</Text>
       </Pressable>
 
       {Platform.OS === "ios" && (

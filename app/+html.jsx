@@ -22,7 +22,8 @@ export default function Root({ children }) {
         <title>BP Note — Blood Pressure Tracker</title>
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: `
-          html, body { background: #0f1220; }
+          html, body { background: #f3f7f7; }
+          @media (prefers-color-scheme: dark) { html, body { background: #0a1315; } }
           body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
           #root { min-height: 100%; }
           select, input { font-family: inherit; }

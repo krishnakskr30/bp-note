@@ -28,7 +28,7 @@ export function buildChartSeries({ readings, days, metric = "bp", weightUnit = "
     const withBp = inRange.filter((r) => r.metrics?.bp);
     series = [
       { id: "sys", label: t("metrics.systolic"), color: colors.accent, points: withBp.map((r) => pt(r, r.metrics.bp.systolic)) },
-      { id: "dia", label: t("metrics.diastolic"), color: colors.accent2, points: withBp.map((r) => pt(r, r.metrics.bp.diastolic)) },
+      { id: "dia", label: t("metrics.diastolic"), color: colors.series2 || colors.accent2, points: withBp.map((r) => pt(r, r.metrics.bp.diastolic)) },
     ];
     suggestedMin = 40; suggestedMax = 180;
   } else if (metric === "pulse") {

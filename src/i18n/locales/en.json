@@ -75,7 +75,8 @@
     "themeContrast": "High contrast",
     "themeAuto": "Auto",
     "weightUnit": "Weight unit",
-    "lock": "Data lock"
+    "lock": "Data lock",
+    "preferences": "Preferences"
   },
   "summary": {
     "heading": "Summary (last 30 days)",
@@ -135,7 +136,11 @@
       "sitting": "Sitting",
       "standing": "Standing",
       "lying": "Lying"
-    }
+    },
+    "saved": "Reading saved",
+    "fixErrors": "Please fix the highlighted fields.",
+    "topNumber": "Top number",
+    "bottomNumber": "Bottom number"
   },
   "table": {
     "heading": "All Readings",
@@ -161,7 +166,10 @@
     },
     "empty": "No readings match. Add one above or clear filters.",
     "confirmDeleteRow": "Delete this reading?",
-    "confirmDeleteAll": "Delete ALL {{count}} readings for \"{{profile}}\"? This cannot be undone."
+    "confirmDeleteAll": "Delete ALL {{count}} readings for \"{{profile}}\"? This cannot be undone.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "deleteReading": "Delete reading from {{when}}"
   },
   "reminders": {
     "heading": "Reminders",
@@ -268,5 +276,27 @@
       "exists": "A passcode is already set. Unlock instead.",
       "missing": "No passcode is set yet."
     }
+  },
+  "validation": {
+    "required": "Required",
+    "number": "Enter a number",
+    "range": "Enter a value between {{min}} and {{max}}",
+    "sysAboveDia": "The top number (systolic) should be higher than the bottom number (diastolic)."
+  },
+  "home": {
+    "latest": "Latest reading",
+    "logCta": "Log a reading",
+    "emptyTitle": "No readings yet",
+    "emptyBody": "Measure your blood pressure, then tap the button below to record it. Your averages and trends will appear here.",
+    "viewAll": "See all readings",
+    "disclaimer": "General guidance only, not medical advice."
+  },
+  "advice": {
+    "Low": "Lower than usual. If you feel dizzy or faint, talk to your doctor.",
+    "Normal": "In the healthy range. Keep it up.",
+    "Elevated": "A little above normal. Healthy habits can help bring it down.",
+    "Stage1": "High (stage 1). Keep tracking and mention it to your doctor.",
+    "Stage2": "High (stage 2). Please talk to your doctor about these readings.",
+    "Crisis": "Very high. If you have chest pain, shortness of breath or vision changes, call emergency services now. Otherwise rest 5 minutes and measure again."
   }
 }

@@ -12,7 +12,7 @@ import { loadSavedLanguage } from "../src/i18n";
 import { registerPwa } from "../src/lib/pwa";
 import { runBackupIfDue } from "../src/lib/backup.js";
 import { ensureNotificationPermission, startReminderScheduler, syncNativeReminders } from "../src/lib/notifications";
-import { T } from "../src/ui";
+import { T, ToastProvider } from "../src/ui";
 import LockScreen from "../src/components/LockScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -23,7 +23,9 @@ export default function RootLayout() {
       <ThemeProvider>
         <StoreProvider>
           <UiStateProvider>
-            <Shell />
+            <ToastProvider>
+              <Shell />
+            </ToastProvider>
           </UiStateProvider>
         </StoreProvider>
       </ThemeProvider>

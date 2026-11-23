@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FlatList, Modal, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 /**
  * Dropdown replacement for iOS/Android: a button that opens a bottom sheet list.
@@ -22,11 +23,12 @@ export function Select({ value, options, onChange, placeholder = "Select…", st
         style={({ pressed }) => [
           {
             backgroundColor: colors.panel2,
-            borderColor: colors.border,
+            borderColor: colors.control,
             borderWidth,
-            borderRadius: 10,
+            borderRadius: 12,
             paddingVertical: 10,
-            paddingHorizontal: 12,
+            minHeight: 48,
+            paddingHorizontal: 14,
             flexDirection: "row",
             alignItems: "center",
             gap: 8,
@@ -35,10 +37,10 @@ export function Select({ value, options, onChange, placeholder = "Select…", st
           style,
         ]}
       >
-        <Text style={{ color: current ? colors.text : colors.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>
+        <Text style={{ color: current ? colors.text : colors.muted, fontSize: 16, flexShrink: 1 }} numberOfLines={1}>
           {current ? current.label : placeholder}
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 12 }}>▾</Text>
+        <Ionicons name="chevron-down" size={18} color={colors.muted} style={{ marginLeft: "auto" }} accessibilityElementsHidden importantForAccessibility="no" />
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -73,10 +75,10 @@ export function Select({ value, options, onChange, placeholder = "Select…", st
                       justifyContent: "space-between",
                     })}
                   >
-                    <Text style={{ color: selected ? colors.accent : colors.text, fontSize: 15, fontWeight: selected ? "700" : "400" }}>
+                    <Text style={{ color: selected ? colors.accent : colors.text, fontSize: 16, fontWeight: selected ? "700" : "400" }}>
                       {item.label}
                     </Text>
-                    {selected ? <Text style={{ color: colors.accent }}>✓</Text> : null}
+                    {selected ? <Ionicons name="checkmark" size={20} color={colors.accent} accessibilityElementsHidden importantForAccessibility="no" /> : null}
                   </Pressable>
                 );
               }}

@@ -73,7 +73,8 @@
     "themeLight": "Clair",
     "themeContrast": "Contraste élevé",
     "themeAuto": "Auto",
-    "weightUnit": "Unité de poids"
+    "weightUnit": "Unité de poids",
+    "preferences": "Préférences"
   },
   "summary": {
     "heading": "Résumé (30 derniers jours)",
@@ -133,7 +134,11 @@
       "sitting": "Assis",
       "standing": "Debout",
       "lying": "Allongé"
-    }
+    },
+    "saved": "Mesure enregistrée",
+    "fixErrors": "Corrigez les champs signalés.",
+    "topNumber": "Chiffre du haut",
+    "bottomNumber": "Chiffre du bas"
   },
   "table": {
     "heading": "Toutes les mesures",
@@ -159,7 +164,10 @@
     },
     "empty": "Aucune mesure ne correspond. Ajoutez-en une ou effacez les filtres.",
     "confirmDeleteRow": "Supprimer cette mesure ?",
-    "confirmDeleteAll": "Supprimer TOUTES les {{count}} mesures pour « {{profile}} » ? Action irréversible."
+    "confirmDeleteAll": "Supprimer TOUTES les {{count}} mesures pour « {{profile}} » ? Action irréversible.",
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "deleteReading": "Supprimer la mesure du {{when}}"
   },
   "reminders": {
     "heading": "Rappels",
@@ -266,5 +274,27 @@
       "exists": "Un code est déjà défini. Déverrouillez plutôt.",
       "missing": "Aucun code n’est encore défini."
     }
+  },
+  "validation": {
+    "required": "Obligatoire",
+    "number": "Saisissez un nombre",
+    "range": "Saisissez une valeur entre {{min}} et {{max}}",
+    "sysAboveDia": "Le chiffre du haut (systolique) doit être supérieur à celui du bas (diastolique)."
+  },
+  "home": {
+    "latest": "Dernière mesure",
+    "logCta": "Enregistrer une mesure",
+    "emptyTitle": "Aucune mesure pour l'instant",
+    "emptyBody": "Mesurez votre tension, puis touchez le bouton ci-dessous pour l'enregistrer. Vos moyennes et tendances s'afficheront ici.",
+    "viewAll": "Voir toutes les mesures",
+    "disclaimer": "Informations générales uniquement, pas un avis médical."
+  },
+  "advice": {
+    "Low": "Plus basse que d'habitude. En cas de vertiges ou de malaise, parlez-en à votre médecin.",
+    "Normal": "Dans la plage saine. Continuez ainsi.",
+    "Elevated": "Un peu au-dessus de la normale. De bonnes habitudes peuvent aider à la faire baisser.",
+    "Stage1": "Élevée (stade 1). Continuez à mesurer et parlez-en à votre médecin.",
+    "Stage2": "Élevée (stade 2). Parlez de ces mesures à votre médecin.",
+    "Crisis": "Très élevée. En cas de douleur thoracique, d'essoufflement ou de troubles de la vision, appelez les urgences maintenant. Sinon, reposez-vous 5 minutes et mesurez à nouveau."
   }
 }

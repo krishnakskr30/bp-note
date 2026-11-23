@@ -1,5 +1,6 @@
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { useStore } from "../../src/store/StoreContext";
 import { useTheme } from "../../src/theme";
@@ -31,13 +32,14 @@ export default function SettingsScreen() {
       >
         <ProfileAvatar profile={store.activeProfile} size={36} />
         <View style={{ flex: 1 }}>
-          <T variant="title" style={{ marginBottom: 0 }}>{t("nav.profiles")}</T>
-          <T style={{ fontWeight: "700", fontSize: 16, marginTop: 4 }}>{store.activeProfile?.name}</T>
+          <T variant="hint">{t("nav.profiles")}</T>
+          <T style={{ fontWeight: "700", fontSize: 17 }}>{store.activeProfile?.name}</T>
         </View>
         <T variant="small" color={colors.accent} style={{ fontWeight: "600" }}>{t("profile.manage")}</T>
+        <Ionicons name="chevron-forward" size={20} color={colors.accent} accessibilityElementsHidden importantForAccessibility="no" />
       </Pressable>
 
-      <Card title={t("settings.heading")}>
+      <Card title={t("settings.preferences")}>
         <LanguagePicker />
         <Spacer h={10} />
         <ThemePicker />

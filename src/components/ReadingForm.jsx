@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
-import { categorizeBP } from "../lib/categories.js";
+import { BP_CAT_KEY, SPO2_CAT_KEY, categorizeBP } from "../lib/categories.js";
 import { categorizeSpo2 } from "../lib/metrics.js";
-import { alert } from "../lib/dialogs";
+import { LIMITS, validateReading } from "../lib/validation.js";
 import { useTheme } from "../theme";
-import { Button, Card, CategoryBadge, Chip, DateTimeField, Field, Input, Select, T, useResponsive } from "../ui";
+import { Button, Card, CategoryBadge, Chip, DateTimeField, Field, FieldError, Input, Select, T, useResponsive } from "../ui";
 import TagInput from "./TagInput";
 
 const empty = (weightUnit = "kg") => ({
@@ -38,32 +39,21 @@ const POSITIONS = [
   { value: "Lying", key: "form.positions.lying" },
 ];
 
-const BP_CAT_KEY = { Low: "Low", Normal: "Normal", Elevated: "Elevated", "Stage 1": "Stage1", "Stage 2": "Stage2", Crisis: "Crisis" };
-const SPO2_CAT_KEY = { Normal: "Normal", "Mild low": "MildLow", "Severe low": "SevereLow" };
-
 /** Card header with a checkbox-style toggle. */
-function MetricToggle({ on, title, unit, onPress, expanded }) {
-  const { colors, borderWidth } = useTheme();
+function MetricToggle({ on, title, unit, onPress, expanded, disclosure = false }) {
+  const { colors } = useTheme();
+  const icon = disclosure ? (expanded ? "chevron-up" : "chevron-down") : on ? "checkbox" : "square-outline";
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!on, expanded }}
-      style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 12 }}
+      accessibilityRole={disclosure ? "button" : "checkbox"}
+      accessibilityState={disclosure ? { expanded: !!expanded } : { checked: !!on }}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}
     >
-      <View
-        style={{
-          width: 22, height: 22, borderRadius: 7,
-          borderWidth: Math.max(2, borderWidth),
-          borderColor: on ? colors.accent : colors.border,
-          backgroundColor: on ? colors.accent : colors.panel2,
-          alignItems: "center", justifyContent: "center",
-        }}
-      >
-        {on ? <Text style={{ color: colors.onAccent, fontSize: 14, lineHeight: 16, fontWeight: "700" }}>✓</Text> : null}
-      </View>
-      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 15, flex: 1 }}>{title}</Text>
-      {unit ? <Text style={{ color: colors.muted, fontSize: 12 }}>{unit}</Text> : null}
+      {!disclosure ? <Ionicons name={icon} size={26} color={on ? colors.accent : colors.control} accessibilityElementsHidden importantForAccessibility="no" /> : null}
+      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 17, flex: 1 }}>{title}</Text>
+      {unit ? <Text style={{ color: colors.muted, fontSize: 14 }}>{unit}</Text> : null}
+      {disclosure ? <Ionicons name={icon} size={22} color={colors.muted} accessibilityElementsHidden importantForAccessibility="no" /> : null}
     </Pressable>
   );
 }
@@ -74,62 +64,72 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
   const { twoColumns } = useResponsive();
   const [form, setForm] = useState(() => empty(defaultWeightUnit));
   const [showDetails, setShowDetails] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState(null);
 
-  const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  // Editing a field clears its error so the message never lingers after a fix.
+  const setField = (k, v) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => (e[k] ? { ...e, [k]: undefined } : e));
+    setFormError(null);
+  };
+  const errText = (k) => (errors[k] ? t(errors[k].key, errors[k].params) : null);
   const toggle = (k) => () => setForm((f) => ({ ...f, [k]: !f[k] }));
 
   const bpCat = useMemo(() => {
     const s = parseInt(form.systolic, 10);
     const d = parseInt(form.diastolic, 10);
     if (!form.useBp || !Number.isFinite(s) || !Number.isFinite(d)) return null;
+    // No live badge for impossible values; the inline error explains those instead.
+    const [sMin, sMax] = LIMITS.systolic, [dMin, dMax] = LIMITS.diastolic;
+    if (s < sMin || s > sMax || d < dMin || d > dMax || s <= d) return null;
     return categorizeBP(s, d);
   }, [form.useBp, form.systolic, form.diastolic]);
 
   const spo2Cat = useMemo(() => {
     const v = parseInt(form.spo2, 10);
-    if (!form.useSpo2 || !Number.isFinite(v)) return null;
+    if (!form.useSpo2 || !Number.isFinite(v) || v < LIMITS.spo2[0] || v > LIMITS.spo2[1]) return null;
     return categorizeSpo2(v);
   }, [form.useSpo2, form.spo2]);
 
   const reset = () => {
     setForm(empty(form.weightUnit));
     setShowDetails(false);
+    setErrors({});
+    setFormError(null);
   };
 
+  const [saving, setSaving] = useState(false);
+
   const handleSubmit = async () => {
-    const metrics = {};
-    if (form.useBp) {
-      const s = parseInt(form.systolic, 10);
-      const d = parseInt(form.diastolic, 10);
-      if (Number.isFinite(s) && Number.isFinite(d)) metrics.bp = { systolic: s, diastolic: d };
-      const p = form.pulse === "" ? null : parseInt(form.pulse, 10);
-      if (Number.isFinite(p)) metrics.pulse = p;
-    }
-    if (form.useSpo2) {
-      const v = parseInt(form.spo2, 10);
-      if (Number.isFinite(v)) metrics.spo2 = v;
-    }
-    if (form.useWeight) {
-      const v = parseFloat(String(form.weight).replace(",", "."));
-      if (Number.isFinite(v)) metrics.weight = { value: v, unit: form.weightUnit };
-    }
-    if (Object.keys(metrics).length === 0) {
-      await alert(t("form.atLeastOne"));
+    // On failure keep everything the person typed and point at the fields to fix.
+    const v = validateReading(form);
+    if (!v.ok) {
+      setErrors(v.errors);
+      setFormError(v.formError ? t(v.formError.key) : t("form.fixErrors"));
       return;
     }
-    onAdd({
-      arm: form.arm,
-      notes: form.notes.trim(),
-      tags: form.tags,
-      taken: new Date(form.taken).toISOString(),
-      metrics,
-    });
-    reset();
+    setSaving(true);
+    try {
+      const saved = await onAdd({
+        arm: form.arm,
+        notes: form.notes.trim(),
+        tags: form.tags,
+        taken: new Date(form.taken).toISOString(),
+        metrics: v.metrics,
+      });
+      if (saved !== false) reset();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const bodyStyle = { paddingHorizontal: 12, paddingBottom: 12 };
-  const caption = (txt) => (
-    <T variant="hint" style={{ textTransform: "uppercase", letterSpacing: 0.6, fontWeight: "700", fontSize: 11, textAlign: "center" }}>{txt}</T>
+  const caption = (txt, sub) => (
+    <View style={{ alignItems: "center" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <T variant="label" style={{ marginBottom: 0, textAlign: "center" }}>{txt}</T>
+      {sub ? <T variant="hint" style={{ textAlign: "center" }}>{sub}</T> : null}
+    </View>
   );
 
   return (
@@ -143,35 +143,38 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
         </Field>
       </Card>
 
-      <Card padded={false} style={{ opacity: form.useBp ? 1 : 0.78, padding: 4 }}>
+      <Card padded={false} style={{ padding: 4 }}>
         <MetricToggle on={form.useBp} title={t("metrics.bp")} unit="mmHg" onPress={toggle("useBp")} />
         {form.useBp && (
           <View style={bodyStyle}>
             <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: 8, paddingBottom: 10 }}>
               <View style={{ flex: 1, gap: 6 }}>
-                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="120" value={form.systolic}
-                  onChangeText={(v) => setField("systolic", v)} accessibilityLabel={t("metrics.systolic")} maxLength={3} />
-                {caption(t("metrics.systolic"))}
+                {caption(t("metrics.systolic"), t("form.topNumber"))}
+                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="120" value={form.systolic} invalid={!!errors.systolic}
+                  onChangeText={(v) => setField("systolic", v)} accessibilityLabel={`${t("metrics.systolic")}, ${t("form.topNumber")}`} maxLength={3} />
+                <FieldError>{errText("systolic")}</FieldError>
               </View>
-              <Text style={{ color: colors.muted, fontSize: 32, fontWeight: "600", lineHeight: 64 }}>/</Text>
+              <Text style={{ color: colors.muted, fontSize: 34, fontWeight: "600", lineHeight: 72, marginTop: 45 }} accessibilityElementsHidden importantForAccessibility="no">/</Text>
               <View style={{ flex: 1, gap: 6 }}>
-                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="80" value={form.diastolic}
-                  onChangeText={(v) => setField("diastolic", v)} accessibilityLabel={t("metrics.diastolic")} maxLength={3} />
-                {caption(t("metrics.diastolic"))}
+                {caption(t("metrics.diastolic"), t("form.bottomNumber"))}
+                <Input big keyboardType="number-pad" inputMode="numeric" placeholder="80" value={form.diastolic} invalid={!!errors.diastolic}
+                  onChangeText={(v) => setField("diastolic", v)} accessibilityLabel={`${t("metrics.diastolic")}, ${t("form.bottomNumber")}`} maxLength={3} />
+                <FieldError>{errText("diastolic")}</FieldError>
               </View>
             </View>
             {bpCat && (
               <View style={{ alignItems: "center", marginBottom: 12 }}>
-                <CategoryBadge cls={bpCat.cls} label={t(`form.cats.${BP_CAT_KEY[bpCat.label] || "Normal"}`)} style={{ paddingVertical: 4, paddingHorizontal: 10 }} />
+                <CategoryBadge large cls={bpCat.cls} label={t(`form.cats.${BP_CAT_KEY[bpCat.label] || "Normal"}`)} />
               </View>
             )}
-            <Field label={t("metrics.pulseBpm")} style={{ marginBottom: 12 }}>
-              <Input keyboardType="number-pad" inputMode="numeric" placeholder="72" value={form.pulse} onChangeText={(v) => setField("pulse", v)} maxLength={3} />
+            <Field label={t("metrics.pulseBpm")} error={errText("pulse")} style={{ marginBottom: 16 }}>
+              <Input keyboardType="number-pad" inputMode="numeric" placeholder="72" value={form.pulse} invalid={!!errors.pulse}
+                onChangeText={(v) => setField("pulse", v)} maxLength={3} accessibilityLabel={t("metrics.pulseBpm")} style={{ maxWidth: 200 }} />
             </Field>
-            <T variant="hint" style={{ marginBottom: 8 }}>{t("form.context")}</T>
+            <T variant="label">{t("form.context")}</T>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t("form.armPosition")}>
               {POSITIONS.map(({ value, key }) => (
-                <Chip key={value} label={t(key)} outline={form.arm !== value} active={form.arm === value}
+                <Chip key={value} label={t(key)} outline={form.arm !== value} active={form.arm === value} accessibilityRole="radio"
                   onPress={() => setField("arm", form.arm === value ? "" : value)} />
               ))}
             </View>
@@ -179,30 +182,32 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
         )}
       </Card>
 
-      <Card padded={false} style={{ opacity: form.useSpo2 ? 1 : 0.78, padding: 4 }}>
+      <Card padded={false} style={{ padding: 4 }}>
         <MetricToggle on={form.useSpo2} title={t("metrics.spo2")} unit="%" onPress={toggle("useSpo2")} />
         {form.useSpo2 && (
           <View style={bodyStyle}>
             <View style={{ alignItems: "center", gap: 6, paddingBottom: 8 }}>
-              <Input big keyboardType="number-pad" inputMode="numeric" placeholder="98" value={form.spo2}
-                onChangeText={(v) => setField("spo2", v)} accessibilityLabel={t("metrics.spo2Full")} maxLength={3} style={{ width: 180 }} />
               {caption(t("metrics.spo2Full"))}
+              <Input big keyboardType="number-pad" inputMode="numeric" placeholder="98" value={form.spo2} invalid={!!errors.spo2}
+                onChangeText={(v) => setField("spo2", v)} accessibilityLabel={t("metrics.spo2Full")} maxLength={3} style={{ width: 180 }} />
+              <FieldError>{errText("spo2")}</FieldError>
             </View>
             {spo2Cat && (
               <View style={{ alignItems: "center" }}>
-                <CategoryBadge cls={spo2Cat.cls} label={t(`form.spo2Cats.${SPO2_CAT_KEY[spo2Cat.label] || "Normal"}`)} style={{ paddingVertical: 4, paddingHorizontal: 10 }} />
+                <CategoryBadge large cls={spo2Cat.cls} label={t(`form.spo2Cats.${SPO2_CAT_KEY[spo2Cat.label] || "Normal"}`)} />
               </View>
             )}
           </View>
         )}
       </Card>
 
-      <Card padded={false} style={{ opacity: form.useWeight ? 1 : 0.78, padding: 4 }}>
+      <Card padded={false} style={{ padding: 4 }}>
         <MetricToggle on={form.useWeight} title={t("metrics.weight")} unit={form.weightUnit} onPress={toggle("useWeight")} />
         {form.useWeight && (
           <View style={[bodyStyle, { flexDirection: twoColumns ? "row" : "column", gap: 10 }]}>
-            <Field label={t("metrics.weightValue")} style={{ flex: 1 }}>
-              <Input keyboardType="decimal-pad" inputMode="decimal" placeholder="72.4" value={form.weight} onChangeText={(v) => setField("weight", v)} />
+            <Field label={t("metrics.weightValue")} error={errText("weight")} style={{ flex: 1 }}>
+              <Input keyboardType="decimal-pad" inputMode="decimal" placeholder="72.4" value={form.weight} invalid={!!errors.weight}
+                onChangeText={(v) => setField("weight", v)} accessibilityLabel={t("metrics.weightValue")} />
             </Field>
             <Field label={t("metrics.unit")} style={{ flex: 1 }}>
               <Select value={form.weightUnit} onChange={(v) => setField("weightUnit", v)}
@@ -213,7 +218,8 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
       </Card>
 
       <Card padded={false} style={{ padding: 4 }}>
-        <MetricToggle on={showDetails || form.notes || form.tags.length} title={t("form.moreDetails")} onPress={() => setShowDetails((v) => !v)} expanded={showDetails} />
+        <MetricToggle disclosure title={t("form.moreDetails")} onPress={() => setShowDetails((v) => !v)} expanded={showDetails}
+          unit={!showDetails && (form.notes || form.tags.length) ? "•" : null} />
         {showDetails && (
           <View style={[bodyStyle, { gap: 10 }]}>
             <Field label={t("form.tags")}>
@@ -227,8 +233,9 @@ export default function ReadingForm({ onAdd, defaultWeightUnit = "kg", tagSugges
       </Card>
 
       <View style={{ gap: 8, paddingBottom: 8 }}>
-        <Button big title={t("actions.save")} onPress={handleSubmit} style={{ alignSelf: "stretch" }} />
-        <Button variant="secondary" title={t("actions.clear")} onPress={reset} style={{ alignSelf: "stretch" }} />
+        {formError ? <FieldError style={{ justifyContent: "center", marginBottom: 4 }}>{formError}</FieldError> : null}
+        <Button big icon="checkmark-circle-outline" title={t("actions.save")} onPress={handleSubmit} loading={saving} style={{ alignSelf: "stretch" }} />
+        <Button variant="ghost" icon="refresh-outline" title={t("actions.clear")} onPress={reset} style={{ alignSelf: "center" }} />
       </View>
     </View>
   );

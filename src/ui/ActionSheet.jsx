@@ -32,7 +32,7 @@ export function ActionSheet({ visible, title, options, onPick, onClose }) {
           }}
         >
           {title ? (
-            <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.6, padding: 10 }}>
+            <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700", padding: 10 }}>
               {title}
             </Text>
           ) : null}
@@ -51,8 +51,8 @@ export function ActionSheet({ visible, title, options, onPick, onClose }) {
                 backgroundColor: pressed ? colors.panel2 : "transparent",
               })}
             >
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: "500" }}>{o.label}</Text>
-              {o.sub ? <Text style={{ color: colors.muted, fontSize: 12 }}>{o.sub}</Text> : null}
+              <Text style={{ color: colors.text, fontSize: 16, fontWeight: "500" }}>{o.label}</Text>
+              {o.sub ? <Text style={{ color: colors.muted, fontSize: 13 }}>{o.sub}</Text> : null}
             </Pressable>
           ))}
           <View style={{ height: 4 }} />

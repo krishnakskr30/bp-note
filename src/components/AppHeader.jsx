@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -38,14 +39,15 @@ export default function AppHeader({ subtitle, back = false }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
         {back ? (
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back">
-            <Text style={{ color: colors.accent, fontSize: 24, lineHeight: 28 }}>‹</Text>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} accessibilityRole="button" accessibilityLabel="Back"
+            style={({ pressed }) => ({ width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+            <Ionicons name="chevron-back" size={28} color={colors.accent} />
           </Pressable>
         ) : null}
         <BrandMark size={36} />
         <View style={{ flexShrink: 1 }}>
           <Text style={{ color: colors.text, fontSize: narrow ? 18 : 20, fontWeight: "700" }}>{t("app.name")}</Text>
-          {subtitle ? <Text style={{ color: colors.muted, fontSize: 13 }}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={{ color: colors.muted, fontSize: 14 }}>{subtitle}</Text> : null}
         </View>
       </View>
 
@@ -61,16 +63,17 @@ export default function AppHeader({ subtitle, back = false }) {
             backgroundColor: colors.panel2,
             borderColor: colors.border,
             borderWidth,
-            borderRadius: 10,
-            paddingVertical: 4,
-            paddingLeft: 4,
-            paddingRight: 10,
+            borderRadius: 999,
+            minHeight: 44,
+            paddingVertical: 6,
+            paddingLeft: 6,
+            paddingRight: 12,
             maxWidth: "46%",
             opacity: pressed ? 0.8 : 1,
           })}
         >
           <ProfileAvatar profile={profile} size={28} />
-          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: "600", fontSize: 13, flexShrink: 1 }}>
+          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: "600", fontSize: 15, flexShrink: 1 }}>
             {profile.name}
           </Text>
         </Pressable>

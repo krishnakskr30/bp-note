@@ -111,9 +111,9 @@ export default function HistoryScreen() {
   return (
     <Screen header={<AppHeader subtitle={t("table.heading")} />}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <Button variant="secondary" title={t("actions.importCsv")} onPress={handleImport} />
-        <FormatMenu label={t("actions.export")} busyLabel={t("actions.exporting")} onPick={handleExport} disabled={store.readings.length === 0} />
-        <FormatMenu label={t("actions.share")} busyLabel={t("actions.sharing")} onPick={handleShare} disabled={store.readings.length === 0} variant="secondary" />
+        <Button variant="secondary" icon="folder-open-outline" title={t("actions.importCsv")} onPress={handleImport} />
+        <FormatMenu label={t("actions.export")} icon="download-outline" busyLabel={t("actions.exporting")} onPick={handleExport} disabled={store.readings.length === 0} />
+        <FormatMenu label={t("actions.share")} busyLabel={t("actions.sharing")} onPick={handleShare} disabled={store.readings.length === 0} variant="secondary" icon="share-outline" />
       </View>
       <ReadingsList
         readings={store.readings}
