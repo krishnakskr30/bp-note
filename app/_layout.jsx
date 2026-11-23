@@ -10,10 +10,12 @@ import { StoreProvider, useStore } from "../src/store/StoreContext";
 import { UiStateProvider } from "../src/store/UiState";
 import { loadSavedLanguage } from "../src/i18n";
 import { registerPwa } from "../src/lib/pwa";
+import { cleanupShareCache } from "../src/lib/fileio";
 import { runBackupIfDue } from "../src/lib/backup.js";
 import { ensureNotificationPermission, startReminderScheduler, syncNativeReminders } from "../src/lib/notifications";
 import { T, ToastProvider } from "../src/ui";
 import LockScreen from "../src/components/LockScreen";
+import PrivacyCover from "../src/components/PrivacyCover";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -42,6 +44,7 @@ function Shell() {
   useEffect(() => {
     loadSavedLanguage();
     registerPwa();
+    cleanupShareCache();
   }, []);
 
   // Hide the native splash once storage + theme are ready.
@@ -136,6 +139,7 @@ function Shell() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="profiles" />
       </Stack>
+      <PrivacyCover />
     </>
   );
 }

@@ -52,3 +52,7 @@ export async function readPickedText(asset) {
   const res = await fetch(asset.uri);
   return res.text();
 }
+
+/** Web: downloads belong to the browser, nothing to clean up. */
+export function cleanupShareCache() {}
+export function wipeLocalFiles() {}

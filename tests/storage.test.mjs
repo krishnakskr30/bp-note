@@ -99,3 +99,17 @@ test("importRawRows restores rows copied from the old IndexedDB layout", async (
   assert.equal((await db.listReminders("old1"))[0].time, "07:00");
   assert.equal((await db.getPreferences("old1")).weightUnit, "lb");
 });
+
+test("failed-unlock delay is persisted in storage, not just memory", async () => {
+  kv.__setBackend(kv.memoryBackend());
+  await setupVault("pass1234");
+  lockVault();
+  for (let i = 0; i < 5; i++) await assert.rejects(() => unlockVault("nope"), (e) => e.code === "bad");
+  const stored = await db.getVaultThrottle();
+  assert.equal(stored.failCount, 5);
+  assert.ok(stored.lockedUntil > Date.now());
+  await assert.rejects(() => unlockVault("pass1234"), (e) => e.code === "wait");
+  await db.setVaultThrottle({ failCount: 0, lockedUntil: 0 });
+  await unlockVault("pass1234");
+  assert.deepEqual(await db.getVaultThrottle(), { failCount: 0, lockedUntil: 0 });
+});

@@ -190,7 +190,7 @@
     "unsupported": "Automatic file-append isn't supported in this browser. Use Export CSV each week to save a copy manually.",
     "loading": "Loading…",
     "notConfigured": "Pick or create a CSV file. New readings across all profiles will be appended to it automatically. Tip: save it inside iCloud Drive, Google Drive, Dropbox, or OneDrive to get automatic cloud sync — zero backend needed.",
-    "nativeHint": "A copy of all readings is saved daily to Documents/bp-note-backup.csv on this device. Use Sync now to write it immediately, or Share a copy to send the file.",
+    "nativeHint": "A copy of all readings is kept privately on this device and updated daily. Use Sync now to update it immediately, or Share a copy to save it to Files, Drive or email.",
     "downloadHint": "This browser cannot append to a local file. Sync now downloads a CSV of new readings.",
     "setupBtn": "Set up auto-backup…",
     "backupNow": "Back up now",

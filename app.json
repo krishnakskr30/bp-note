@@ -7,14 +7,15 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#0f1220",
+    "backgroundColor": "#0a1315",
     "ios": {
       "bundleIdentifier": "com.bpnote.tracker",
       "supportsTablet": true,
       "infoPlist": {
-        "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true,
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.default-data-protection": "NSFileProtectionComplete"
       }
     },
     "android": {
@@ -25,8 +26,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "permissions": [
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.SCHEDULE_EXACT_ALARM"
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -48,19 +54,24 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0f1220"
+          "backgroundColor": "#f3f7f7",
+          "dark": {
+            "backgroundColor": "#0a1315"
+          }
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#4F6BFF"
+          "color": "#0E7490"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "BP Note uses your photo library only to pick a profile picture. It never leaves the device."
+          "photosPermission": "BP Note uses your photo library only to pick a profile picture. It never leaves the device.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       [

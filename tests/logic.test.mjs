@@ -97,3 +97,16 @@ test("reading validation accepts good input and flags bad fields inline", async 
   assert.deepEqual(w.metrics, { weight: { value: 72.5, unit: "kg" } });
   assert.equal(validateReading({ ...base, useBp: false, useSpo2: true, spo2: "101" }).errors.spo2.params.max, 100);
 });
+
+test("CSV export neutralises spreadsheet formulas and import restores the text", () => {
+  const r = reading("2026-01-02T08:00:00.000Z", 120, 80, { notes: '=HYPERLINK("http://x","y")', tags: ["+tag", "@home"], arm: "-left" });
+  const csv = readingsToCsv([r], { p1: "=cmd" });
+  const line = csv.split("\n")[1];
+  assert.ok(line.startsWith("'=cmd,"), line);
+  assert.ok(line.includes(`"'=HYPERLINK(""http://x"",""y"")"`), line);
+  assert.ok(!/(^|,)[=+@-]/.test(line.replace(/"[^"]*"/g, "")), line);
+  const back = csvRowToReading(parseCsv(csv)[0]);
+  assert.equal(back.notes, '=HYPERLINK("http://x","y")');
+  assert.deepEqual(back.tags, ["+tag", "@home"]);
+  assert.equal(back.arm, "-left");
+});

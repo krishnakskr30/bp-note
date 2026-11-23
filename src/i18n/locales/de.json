@@ -198,7 +198,7 @@
     "enabled": "Aktiv",
     "paused": "Pausiert",
     "permWarn": "Berechtigung erneut erforderlich. „Jetzt synchronisieren“ klicken und bestätigen.",
-    "nativeHint": "Eine Kopie aller Messungen wird täglich in Documents/bp-note-backup.csv auf diesem Gerät gespeichert. Mit Jetzt synchronisieren sofort schreiben, oder Kopie teilen um die Datei zu senden.",
+    "nativeHint": "Eine private Kopie aller Messungen wird auf diesem Gerät gespeichert und täglich aktualisiert. Mit „Jetzt synchronisieren“ aktualisieren Sie sie sofort, mit „Kopie teilen“ sichern Sie sie in Dateien, Drive oder per E-Mail.",
     "downloadHint": "Dieser Browser kann nicht an eine lokale Datei anhängen. Jetzt synchronisieren lädt ein CSV der neuen Messungen herunter.",
     "syncNow": "Jetzt synchronisieren",
     "shareFile": "Kopie teilen",

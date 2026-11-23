@@ -198,7 +198,7 @@
     "enabled": "Activée",
     "paused": "En pause",
     "permWarn": "Autorisation à renouveler. Cliquez sur Synchroniser maintenant et confirmez.",
-    "nativeHint": "Une copie de toutes les mesures est enregistrée chaque jour dans Documents/bp-note-backup.csv sur cet appareil. Utilisez Synchroniser maintenant pour l'écrire tout de suite, ou Partager une copie pour envoyer le fichier.",
+    "nativeHint": "Une copie privée de toutes les mesures est conservée sur cet appareil et mise à jour chaque jour. Utilisez Synchroniser maintenant pour la mettre à jour tout de suite, ou Partager une copie pour l'enregistrer dans Fichiers, Drive ou par e-mail.",
     "downloadHint": "Ce navigateur ne peut pas ajouter à un fichier local. Synchroniser maintenant télécharge un CSV des nouvelles mesures.",
     "syncNow": "Synchroniser maintenant",
     "shareFile": "Partager une copie",

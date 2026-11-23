@@ -21,10 +21,24 @@ export const CSV_COLUMNS = [
 
 export const CSV_HEADER = CSV_COLUMNS.join(",");
 
+// Spreadsheet apps run cells that start with = + - @ (or tab/CR) as formulas, so a
+// note like `=HYPERLINK(...)` would execute when the export is opened. Such text is
+// prefixed with an apostrophe to keep it inert; `unguard` removes it again on import.
+const FORMULA_START = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+
+function neutralize(s) {
+  return FORMULA_START.test(s) && !PLAIN_NUMBER.test(s) ? `'${s}` : s;
+}
+
+function unguard(s) {
+  return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s;
+}
+
 function esc(v) {
   if (v == null) return "";
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = neutralize(String(v));
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /** Serialize one reading into a CSV row string (no newline). */
@@ -130,12 +144,12 @@ export function csvRowToReading(row) {
   const taken = Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 
   let tags = [];
-  if (row.tags) tags = dedupeTags(row.tags.split(/[|,]/));
+  if (row.tags) tags = dedupeTags(row.tags.split(/[|,]/).map(unguard));
 
   return {
     taken,
-    arm: row.arm_position || row.arm || "",
-    notes: row.notes || "",
+    arm: unguard(row.arm_position || row.arm || ""),
+    notes: unguard(row.notes || ""),
     tags,
     metrics,
   };

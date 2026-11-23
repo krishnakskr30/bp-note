@@ -29,6 +29,7 @@ const META_KEY_ACTIVE = "activeProfileId";
 const META_KEY_MIGRATED = "migratedFromLocalStorage";
 const META_KEY_BACKUP = "backup";
 const META_KEY_VAULT = "vault";
+const META_KEY_THROTTLE = "vaultThrottle";
 
 export { PROFILE_COLORS };
 
@@ -47,6 +48,14 @@ export async function setVaultMeta(value) {
 }
 export async function clearVaultMeta() {
   await kv.remove(K.meta(META_KEY_VAULT));
+}
+
+/** Failed-unlock counter, persisted so restarting the app does not reset the delay. */
+export async function getVaultThrottle() {
+  return (await metaGet(META_KEY_THROTTLE)) || { failCount: 0, lockedUntil: 0 };
+}
+export async function setVaultThrottle(value) {
+  await metaSet(META_KEY_THROTTLE, value);
 }
 
 function isSealed(row) {
@@ -452,6 +461,7 @@ export async function wipeUserData() {
     ...(await reminderKeys()),
     ...(await prefsKeys()),
     K.meta(META_KEY_VAULT),
+    K.meta(META_KEY_THROTTLE),
     K.meta(META_KEY_ACTIVE),
     K.meta(META_KEY_BACKUP),
   ];

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as db from "../lib/db.js";
+import { wipeLocalFiles } from "../lib/fileio";
 import { isUnlocked } from "../lib/session.js";
 import {
   changePasscode,
@@ -127,6 +128,7 @@ function useStoreInternal() {
     setVaultBusy(true);
     try {
       await eraseVaultAndData();
+      wipeLocalFiles();
       setEncryptionOn(false);
       await loadReady();
     } finally {

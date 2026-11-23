@@ -8,15 +8,22 @@ import {
   encryptJson,
   randomBytes,
 } from "./crypto.js";
-import { getVaultMeta, resealAllRecords, setVaultMeta, unsealAllRecords, clearVaultMeta, wipeUserData } from "./db.js";
+import {
+  clearVaultMeta,
+  getVaultMeta,
+  getVaultThrottle,
+  resealAllRecords,
+  setVaultMeta,
+  setVaultThrottle,
+  unsealAllRecords,
+  wipeUserData,
+} from "./db.js";
 import { clearSessionKey, getSessionKey, isUnlocked, setSessionKey } from "./session.js";
 
 const MIN_LEN = 4;
 const MAX_LEN = 64;
 const MAGIC_FAILS_BEFORE_DELAY = 5;
 
-let failCount = 0;
-let lockedUntil = 0;
 
 export { isUnlocked };
 
@@ -33,6 +40,7 @@ export async function hasVault() {
 }
 
 async function waitIfThrottled() {
+  const { lockedUntil } = await getVaultThrottle();
   const wait = lockedUntil - Date.now();
   if (wait > 0) {
     const err = new Error("Too many attempts");
@@ -42,12 +50,19 @@ async function waitIfThrottled() {
   }
 }
 
-function registerFailure() {
-  failCount += 1;
+async function registerFailure() {
+  const { failCount: prev } = await getVaultThrottle();
+  const failCount = prev + 1;
+  let lockedUntil = 0;
   if (failCount >= MAGIC_FAILS_BEFORE_DELAY) {
     const steps = failCount - MAGIC_FAILS_BEFORE_DELAY;
     lockedUntil = Date.now() + Math.min(60_000, 2_000 * 2 ** steps);
   }
+  await setVaultThrottle({ failCount, lockedUntil });
+}
+
+async function resetThrottle() {
+  await setVaultThrottle({ failCount: 0, lockedUntil: 0 });
 }
 
 export async function setupVault(secret) {
@@ -67,8 +82,7 @@ export async function setupVault(secret) {
   const verifier = await encryptJson(key, { magic: VAULT_MAGIC });
   await setVaultMeta({ v: 1, salt: bytesToB64(salt), verifier, kdf: VAULT_KDF });
   setSessionKey(key);
-  failCount = 0;
-  lockedUntil = 0;
+  await resetThrottle();
   return true;
 }
 
@@ -88,14 +102,13 @@ export async function unlockVault(secret) {
     if (payload?.magic !== VAULT_MAGIC) throw new Error("bad magic");
   } catch (e) {
     if (e.code) throw e;
-    registerFailure();
+    await registerFailure();
     const err = new Error("Wrong passcode");
     err.code = "bad";
     throw err;
   }
   setSessionKey(key);
-  failCount = 0;
-  lockedUntil = 0;
+  await resetThrottle();
   return true;
 }
 
@@ -127,8 +140,7 @@ export async function disableVault(secret) {
   await unsealAllRecords(key);
   await clearVaultMeta();
   clearSessionKey();
-  failCount = 0;
-  lockedUntil = 0;
+  await resetThrottle();
   return true;
 }
 
