@@ -44,3 +44,7 @@ yarn-error.*
 .DS_Store
 *.log
 .vite
+
+# Local tooling
+.claude/
+.claude-plugin/
